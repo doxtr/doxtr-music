@@ -75,10 +75,13 @@ def _theme_resolver():
     theme itself resolves it). Returns ``None`` when the theme is not installed.
     """
     try:
-        from doxtr_pdf_theme_core.core_config import DOXTR_SEMANTIC_PALETTE
-        from doxtr_pdf_theme_core.utils import resolve_color
-    except Exception:  # pragma: no cover - theme absent / import error
-        return None
+        from doxtr_theme_core import DOXTR_SEMANTIC_PALETTE, resolve_color
+    except Exception:
+        try:
+            from doxtr_pdf_theme_core.core_config import DOXTR_SEMANTIC_PALETTE
+            from doxtr_pdf_theme_core.utils import resolve_color
+        except Exception:  # pragma: no cover - theme absent / import error
+            return None
     base = dict(DOXTR_SEMANTIC_PALETTE) if isinstance(DOXTR_SEMANTIC_PALETTE, dict) else {}
     return resolve_color, base
 
@@ -93,9 +96,12 @@ def _dark_context(config):
     of the document.
     """
     try:
-        from doxtr_pdf_theme_core import get_dark_mode_context
-    except Exception:  # pragma: no cover - theme absent
-        return None
+        from doxtr_theme_core import get_dark_mode_context
+    except Exception:
+        try:
+            from doxtr_pdf_theme_core import get_dark_mode_context
+        except Exception:  # pragma: no cover - theme absent
+            return None
     try:
         return get_dark_mode_context(config)
     except Exception:  # pragma: no cover - defensive
@@ -302,9 +308,12 @@ def ensure_contrast(foreground, background, config):
     if not (isinstance(background, str) and background.strip().startswith("#")):
         return foreground
     try:
-        from doxtr_pdf_theme_core.utils import get_highest_contrast_color
-    except Exception:  # pragma: no cover - theme absent
-        return foreground
+        from doxtr_theme_core import get_highest_contrast_color
+    except Exception:
+        try:
+            from doxtr_pdf_theme_core.utils import get_highest_contrast_color
+        except Exception:  # pragma: no cover - theme absent
+            return foreground
     try:
         fixed = get_highest_contrast_color(
             foreground.strip(), background.strip(), target="foreground"

@@ -1,7 +1,6 @@
 .DS_Store
-
-# Coding-agent / LLM tooling (never committed here)
 .pi/
+.pi/npm
 .pi-subagents
 
 # Python
@@ -67,5 +66,9 @@ test_harness/source/_generated_toctree.rst
 # OS
 .DS_Store
 Thumbs.db
+
+master-repo
+plan
+dox-music-chapter
 
 .coverage

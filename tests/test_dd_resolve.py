@@ -73,12 +73,12 @@ def test_dd_without_theme_raises_actionable_error(monkeypatch):
     real_import = __builtins__["__import__"] if isinstance(__builtins__, dict) else __import__
 
     def _blocked_import(name, *a, **k):
-        if name.startswith("doxtr_pdf_theme_core"):
+        if name.startswith(("doxtr_theme_core", "doxtr_pdf_theme_core")):
             raise ImportError("blocked for test")
         return real_import(name, *a, **k)
 
     for m in list(sys.modules):
-        if m.startswith("doxtr_pdf_theme_core"):
+        if m.startswith(("doxtr_theme_core", "doxtr_pdf_theme_core")):
             monkeypatch.delitem(sys.modules, m, raising=False)
     monkeypatch.setattr("builtins.__import__", _blocked_import)
 

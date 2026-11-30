@@ -11,7 +11,7 @@ the pure parser layer and the ``doxtr-music-convert`` CLI remain importable
 without pulling in Sphinx.
 """
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 __all__ = [
     "setup",
@@ -194,23 +194,29 @@ def _maybe_autoload_theme_core(app):
     if not hasattr(app, "setup_extension"):
         return
 
-    try:
-        spec = importlib.util.find_spec("doxtr_pdf_theme_core")
-    except (ImportError, ValueError):  # pragma: no cover - defensive
-        spec = None
-    if spec is None:
+    loaded_any = False
+    for pkg in ("doxtr_theme_core", "doxtr_pdf_theme_core"):
+        try:
+            spec = importlib.util.find_spec(pkg)
+        except (ImportError, ValueError):  # pragma: no cover - defensive
+            spec = None
+        if spec is None:
+            continue
+        try:
+            app.setup_extension(pkg)
+            loaded_any = True
+        except Exception:  # pragma: no cover - a broken theme must never break us
+            logger = __import__("sphinx.util", fromlist=["logging"]).logging.getLogger(
+                __name__
+            )
+            logger.warning(
+                "[doxtr-music] %s is installed but could not be "
+                "auto-loaded; list it explicitly in conf.py 'extensions' if you "
+                "want theme integration.",
+                pkg,
+            )
+    if not loaded_any:
         return
-    try:
-        app.setup_extension("doxtr_pdf_theme_core")
-    except Exception:  # pragma: no cover - a broken theme must never break us
-        logger = __import__("sphinx.util", fromlist=["logging"]).logging.getLogger(
-            __name__
-        )
-        logger.warning(
-            "[doxtr-music] doxtr_pdf_theme_core is installed but could not be "
-            "auto-loaded; list it explicitly in conf.py 'extensions' if you "
-            "want theme integration."
-        )
 
 
 def setup(app):

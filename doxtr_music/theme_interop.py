@@ -315,8 +315,9 @@ def _theme_latex_block(mapped: dict, background) -> str:
       is loaded only if not already present (Sphinx usually loads it).
     * under XeTeX/pdfTeX, the ``bidi`` package is loaded (guarded).
     """
-    from doxtr_music.typography import _latex_typography_lines
+    from doxtr_music.typography import _fontface_declarations, _latex_typography_lines
 
+    faces = _fontface_declarations(mapped)
     lines = _latex_typography_lines(mapped, scope="global")
     parts = [_LATEX_THEME_SENTINEL]
     # Engine-safe RTL/bidi setup (CHUNK-3-4 handoff). LuaTeX -> polyglossia's
@@ -329,6 +330,8 @@ def _theme_latex_block(mapped: dict, background) -> str:
     parts.append("  \\@ifpackageloaded{bidi}{}{\\usepackage{bidi}}%")
     parts.append("\\fi")
     parts.append("\\makeatother")
+    if faces:
+        parts.append(faces)
     if lines:
         parts.append("% doxtr-music theme typography")
         parts.extend(lines)

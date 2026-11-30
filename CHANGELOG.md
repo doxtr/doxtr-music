@@ -1,6 +1,14 @@
 # Changelog
 
-## 0.1.1
+## 0.2.0 — 2026-11-30
+
+### New Features & Changes
+
+- **`doxtr-theme-core` fontface and semantic palette interop.** Resolved `dd:`
+  color expressions, font registrations, and dark-mode detection seamlessly via
+  both `doxtr-theme-core` and `doxtr-pdf-theme-core`.
+
+## 0.1.1 — 2026-09-26
 
 ### Bug Fixes
 

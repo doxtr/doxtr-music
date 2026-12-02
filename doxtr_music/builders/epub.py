@@ -265,19 +265,49 @@ def _esc(self, text):
     return self.encode(text)
 
 
-def _row_style(cell):
+def _row_style(cell, *, translator=None, element_chain=None):
     """Return a per-song ``style="..."`` attr for an EPUB row span, or "".
 
-    The EPUB two-row ``<pre>`` model renders one chord-row span and one
-    lyric-row span per line, so per-song typography is applied to those row
-    spans (not per glyph). ``cell`` is the resolved ``{attr: value}`` for the
-    element; EPUB sizes are relative (reflow-safe). Returns ``""`` when unset.
+    When building EPUB in ``auto`` dual-mode with a ``doxtr`` theme, omits
+    declarations that identically match the global `<style>` rule so `@media` /
+    dark-reader overrides can recolor them cleanly.
     """
-    from doxtr_music.typography import css_declarations
+    from doxtr_music.typography import (
+        ATTRS,
+        RESOLVED_CONFIG_ATTR,
+        RESOLVED_LIGHT_CONFIG_ATTR,
+        css_declarations,
+        is_dual_mode_epub_config,
+        resolve_element_cell,
+    )
 
     if not cell:
         return ""
-    decls = css_declarations(cell, relative_size=True)
+    config = None
+    if translator is not None:
+        config = getattr(translator, "config", None) or getattr(
+            getattr(translator, "builder", None), "config", None
+        )
+    eff_cell = cell
+    if config is not None and is_dual_mode_epub_config(config) and element_chain:
+        gl_all = (
+            getattr(config, RESOLVED_LIGHT_CONFIG_ATTR, None)
+            or getattr(config, RESOLVED_CONFIG_ATTR, None)
+            or {}
+        )
+        gl = resolve_element_cell(gl_all, element_chain)
+        eff_cell = {
+            k: v
+            for k, v in cell.items()
+            if k in ATTRS
+            and (
+                (v.strip().lower() if isinstance(v, str) else v)
+                != (gl.get(k).strip().lower() if isinstance(gl.get(k), str) else gl.get(k))
+            )
+        }
+        if not eff_cell:
+            return ""
+    decls = css_declarations(eff_cell, relative_size=True)
     if not decls:
         return ""
     return ' style="%s"' % decls
@@ -324,7 +354,11 @@ def _visit_song(self, node):
         % (group_name_attr, id_attr)
     )
     if has_title:
-        title_style = _row_style((self._dm_epub_typography or {}).get("title"))
+        title_style = _row_style(
+            (self._dm_epub_typography or {}).get("title"),
+            translator=self,
+            element_chain=("title",),
+        )
         title_id_attr = ' id="%s"' % self.attval(title_id) if title_id else ""
         self.body.append(
             '<p class="doxtr-song-title"%s%s>%s</p>\n'
@@ -349,8 +383,9 @@ def _emit_epub_song_meta(self, meta, resolved_typo):
         return
     self.body.append('<dl class="doxtr-song-meta-list">\n')
     for key, label, value in rows:
-        cell = resolve_element_cell(resolved_typo, meta_element_names(key))
-        style = _row_style(cell)
+        chain = meta_element_names(key)
+        cell = resolve_element_cell(resolved_typo, chain)
+        style = _row_style(cell, translator=self, element_chain=chain)
         self.body.append(
             '<div class="doxtr-song-meta doxtr-song-meta-%s"%s>'
             '<dt class="doxtr-song-meta-label">%s</dt>'
@@ -368,6 +403,8 @@ def _depart_song(self, node):
 # ---- SectionNode ----------------------------------------------------------
 
 def _visit_section(self, node):
+    from doxtr_music.typography import section_element_names
+
     kind = node.get("kind") or ""
     label = node.get("label") or ""
     cls = "doxtr-section"
@@ -377,13 +414,18 @@ def _visit_section(self, node):
     if safe_kind:
         cls += " doxtr-section-%s" % safe_kind
     self.body.append('<div class="%s">\n' % cls)
+    title_chain, body_chain = section_element_names(kind)
     if label:
-        title_style = _row_style(node.get("typography_title"))
+        title_style = _row_style(
+            node.get("typography_title"), translator=self, element_chain=title_chain
+        )
         self.body.append(
             '<p class="doxtr-section-label"%s>%s</p>\n'
             % (title_style, _esc(self, label))
         )
-    body_style = _row_style(node.get("typography_body"))
+    body_style = _row_style(
+        node.get("typography_body"), translator=self, element_chain=body_chain
+    )
     self.body.append('<div class="doxtr-section-body"%s>\n' % body_style)
 
 
@@ -430,8 +472,8 @@ def _depart_line(self, node):
     # lyric row is a separate, selectable span (NOT user-select:none). Per-song
     # typography (CHUNK-4-1) styles the row spans (chord/lyrics elements).
     typo = _song_typography(self)
-    chord_style = _row_style(typo.get("chord"))
-    lyric_style = _row_style(typo.get("lyrics"))
+    chord_style = _row_style(typo.get("chord"), translator=self, element_chain=("chord",))
+    lyric_style = _row_style(typo.get("lyrics"), translator=self, element_chain=("lyrics",))
     self.body.append('<pre class="doxtr-line-epub">')
     if chord_row.strip():
         self.body.append(
@@ -511,7 +553,10 @@ def _visit_chord(self, node):
     if node.get("inline_role"):
         self.body.append(
             '<span class="doxtr-chord-inline"%s>%s</span>'
-            % (_row_style(node.get("typography")), _esc(self, label))
+            % (
+                _row_style(node.get("typography"), translator=self, element_chain=("chord",)),
+                _esc(self, label),
+            )
         )
         raise SkipNode
     buf = _line_buffer(self)
@@ -636,13 +681,19 @@ def _visit_roman(self, node):
     if node.get("inline_role"):
         self.body.append(
             '<span class="doxtr-roman"%s>%s</span>'
-            % (_row_style(node.get("typography")), _esc(self, numeral))
+            % (
+                _row_style(node.get("typography"), translator=self, element_chain=("roman",)),
+                _esc(self, numeral),
+            )
         )
         raise SkipNode
     self.body.append(
         '<span class="doxtr-roman" role="img" aria-label="%s"%s>%s</span>'
-        % (self.attval(roman_aria_label(numeral)),
-           _row_style(node.get("typography")), _esc(self, numeral))
+        % (
+            self.attval(roman_aria_label(numeral)),
+            _row_style(node.get("typography"), translator=self, element_chain=("roman",)),
+            _esc(self, numeral),
+        )
     )
     raise SkipNode
 

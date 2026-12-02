@@ -59,15 +59,21 @@ __all__ = [
     "CORE_TYPOGRAPHY",
     "CONFIG_ATTR",
     "RESOLVED_CONFIG_ATTR",
+    "RESOLVED_LIGHT_CONFIG_ATTR",
+    "RESOLVED_DARK_CONFIG_ATTR",
     "is_valid_element",
+    "is_dual_mode_html_config",
+    "is_dual_mode_epub_config",
     "section_element_names",
     "meta_element_names",
     "resolve_element_cell",
     "validate_typography",
     "resolve_global_typography",
+    "refresh_resolved_global_typography",
     "resolve_song_typography",
     "stamp_typography",
     "css_declarations",
+    "css_declarations_dual",
     "normalize_latex_color",
     "latex_font_switch",
     "latex_size_switch",
@@ -169,6 +175,8 @@ CONFIG_ATTR = "doxtr_music_typography"
 #: Where the validated global merge is cached (reserved ``_resolved`` suffix so
 #: the CHUNK-0-3 unknown-key guard ignores it).
 RESOLVED_CONFIG_ATTR = "doxtr_music_typography_resolved"
+RESOLVED_LIGHT_CONFIG_ATTR = "doxtr_music_typography_light_resolved"
+RESOLVED_DARK_CONFIG_ATTR = "doxtr_music_typography_dark_resolved"
 
 #: ``config-inited`` priority: after 0-3 validation (~500), before the LaTeX
 #: preamble injection (~700) so the resolved globals feed the preamble
@@ -277,6 +285,45 @@ def validate_typography(raw, warn=None) -> dict:
 # Global resolution (config-inited) + per-song resolution (build)
 # ---------------------------------------------------------------------------
 
+_FALSY_BOOL_STRS = frozenset({"false", "0", "none", "no", ""})
+
+
+def is_dual_mode_html_config(config) -> bool:
+    """True when building HTML with a dual-scheme ``doxtr`` theme."""
+    if config is None:
+        return False
+    html_theme = str(getattr(config, "html_theme", "") or "").strip().lower()
+    if not html_theme.startswith("doxtr"):
+        return False
+    return bool(
+        getattr(config, "doxtr_resolved_semantic_palette", None)
+        or getattr(config, "doxtr_dark_semantic_palette", None)
+    )
+
+
+def is_dual_mode_epub_config(config) -> bool:
+    """True when building EPUB in ``auto`` dual-mode with a ``doxtr`` theme."""
+    if config is None:
+        return False
+    epub_theme = str(getattr(config, "epub_theme", "") or "").strip().lower()
+    if not epub_theme.startswith("doxtr"):
+        return False
+    scheme = str(getattr(config, "doxtr_color_scheme", "auto") or "auto").strip().lower()
+    if scheme in ("light", "dark"):
+        return False
+    raw_dark = getattr(config, "doxtr_dark_mode", False)
+    if isinstance(raw_dark, bool) and raw_dark:
+        return False
+    if isinstance(raw_dark, int) and raw_dark:
+        return False
+    if isinstance(raw_dark, str) and raw_dark.strip().lower() not in _FALSY_BOOL_STRS:
+        return False
+    return bool(
+        getattr(config, "doxtr_resolved_semantic_palette", None)
+        or getattr(config, "doxtr_dark_semantic_palette", None)
+    )
+
+
 def resolve_global_typography(config, warn=None) -> dict:
     """Validate + merge core/theme/global into a complete resolved dict.
 
@@ -294,6 +341,62 @@ def resolve_global_typography(config, warn=None) -> dict:
     if not isinstance(theme_typo, dict):
         theme_typo = {}
     return three_tier_merge(CORE_TYPOGRAPHY, theme_typo, global_clean)
+
+
+def _resolve_mode_global_typography(
+    config,
+    *,
+    mode=None,
+    theme_attr="doxtr_music_theme_defaults_resolved",
+    warn=None,
+) -> dict:
+    """Resolve global typography for *mode* (active/light/dark) with dd:/dark/WCAG."""
+    from .dd_resolve import (
+        contrast_fix_typography,
+        fill_lyrics_body_color,
+        resolve_dd_in_typography,
+    )
+
+    raw_global = getattr(config, CONFIG_ATTR, {}) or {}
+    global_clean = validate_typography(raw_global, warn=warn)
+    global_resolved = resolve_dd_in_typography(global_clean, config, mode=mode)
+    theme_defaults = getattr(config, theme_attr, {}) or {}
+    theme_typo = {}
+    if isinstance(theme_defaults, dict):
+        theme_typo = theme_defaults.get("typography", {}) or {}
+    if not isinstance(theme_typo, dict):
+        theme_typo = {}
+    resolved = three_tier_merge(CORE_TYPOGRAPHY, theme_typo, global_resolved)
+    resolved = fill_lyrics_body_color(resolved, config, mode=mode)
+    resolved = contrast_fix_typography(resolved, config, mode=mode)
+    return resolved
+
+
+def refresh_resolved_global_typography(config, warn=None) -> dict:
+    """Compute and cache resolved global typography (plus light/dark dual caches)."""
+    resolved = _resolve_mode_global_typography(
+        config,
+        mode=None,
+        theme_attr="doxtr_music_theme_defaults_resolved",
+        warn=warn,
+    )
+    setattr(config, RESOLVED_CONFIG_ATTR, resolved)
+    if is_dual_mode_html_config(config) or is_dual_mode_epub_config(config):
+        resolved_light = _resolve_mode_global_typography(
+            config,
+            mode="light",
+            theme_attr="doxtr_music_theme_defaults_light_resolved",
+            warn=warn,
+        )
+        resolved_dark = _resolve_mode_global_typography(
+            config,
+            mode="dark",
+            theme_attr="doxtr_music_theme_defaults_dark_resolved",
+            warn=warn,
+        )
+        setattr(config, RESOLVED_LIGHT_CONFIG_ATTR, resolved_light)
+        setattr(config, RESOLVED_DARK_CONFIG_ATTR, resolved_dark)
+    return resolved
 
 
 def resolve_song_typography(resolved_global, per_song, warn=None) -> dict:
@@ -337,62 +440,98 @@ def resolve_element_cell(resolved, element_chain):
     return out
 
 
-def stamp_typography(song_node, resolved_global, warn=None, config=None) -> dict:
-    """Compute + stamp per-element typography onto a SongNode's child nodes.
+def _resolve_song_cells_for_mode(
+    song_node,
+    resolved_global,
+    per_song_raw,
+    *,
+    warn=None,
+    config=None,
+    mode=None,
+):
+    """Resolve ``(resolved_typo, section_pairs)`` for *song_node* in *mode*.
 
-    Resolves the per-song typography (global + this song's ``options``), then
-    walks the tree stamping the reserved plain-data ``typography`` attr onto the
-    styleable child nodes so each visitor is node-local (no ancestor walk):
-
-    * :class:`ChordNode` (non-inline) → ``chord`` element cell.
-    * :class:`ChordNode` (``inline_role``) → ``chord`` (prose chord reuses chord
-      typography).
-    * :class:`LyricNode` → ``lyrics`` element cell.
-    * :class:`RomanNode` → ``roman`` element cell.
-    * :class:`KeyNode` → ``title`` cell (keys reuse the title styling target,
-      matching the LaTeX ``\\dmkey`` mapping).
-
-    ``config`` (when given) enables ``dd:`` color-expression resolution against
-    the active doxtr-pdf-theme-core palette: any ``color``/``background`` value
-    like ``dd:primary`` is resolved to a hex color; if a ``dd:`` value is used
-    without the theme installed, an actionable error is raised.
-
-    Title + metadata are song-level (rendered by the SongNode/section visitors)
-    and read the resolved dict off the SongNode's stamped ``typography`` attr.
-    Returns the resolved dict (also stored on ``song_node['typography']``).
+    Returns ``(resolved, [(title_cell, body_cell, word_cells_by_idx), ...])``
+    where ``word_cells_by_idx`` maps ``(kind, idx)`` for section highlight
+    cascades cleanly without touching docutils nodes prematurely.
     """
     from . import nodes as _nodes
 
-    # The per-song delta still carries raw ``dd:``/hex values; resolve those
-    # (``dd:`` + dark-mode transform) on the DELTA only, then merge onto the
-    # already-resolved global. Re-transforming the whole merged dict would
-    # double-invert the global's already-dark-resolved static colors, so we
-    # transform the delta and the global separately (each exactly once).
-    per_song = (song_node.get("options", {}) or {}).get("typography") or {}
+    per_song = per_song_raw
     if config is not None and per_song:
         from .dd_resolve import resolve_dd_in_typography
 
-        per_song = resolve_dd_in_typography(dict(per_song), config)
+        per_song = resolve_dd_in_typography(dict(per_song), config, mode=mode)
     resolved = resolve_song_typography(resolved_global, per_song, warn=warn)
-    # The lyrics body-text default (dark mode) is a whole-song concern, not part
-    # of the global cache or the per-song delta; apply it here once.
     if config is not None:
         from .dd_resolve import contrast_fix_typography, fill_lyrics_body_color
 
-        resolved = fill_lyrics_body_color(resolved, config)
-        # Make each element's color readable on its OWN background (e.g. a
-        # section-title color on a section-title background), independent of the
-        # page — using the theme's contrast helper.
-        resolved = contrast_fix_typography(resolved, config)
-    song_node["typography"] = resolved
+        resolved = fill_lyrics_body_color(resolved, config, mode=mode)
+        resolved = contrast_fix_typography(resolved, config, mode=mode)
+
+    default_body_fg = None
+    if config is not None:
+        from .dd_resolve import theme_body_text_color
+
+        default_body_fg = theme_body_text_color(config, mode=mode)
+    lyrics_fg = (resolved.get("lyrics") or {}).get("color") or default_body_fg or "#000000"
+    sec_title_fg = (resolved.get("section-title") or {}).get("color") or lyrics_fg
+
+    section_results = []
+    for node in song_node.findall(_nodes.SectionNode):
+        title_chain, body_chain = section_element_names(node.get("kind"))
+        title_cell = _contrast_fix_cell(
+            resolve_element_cell(resolved, title_chain),
+            config,
+            fallback_fg=sec_title_fg,
+        )
+        body_cell = _contrast_fix_cell(
+            resolve_element_cell(resolved, body_chain),
+            config,
+            fallback_fg=lyrics_fg,
+        )
+        word_updates = {}
+        if body_cell:
+            body_bg = body_cell.get("background")
+            for idx, word in enumerate(
+                list(node.findall(_nodes.LyricNode)) + list(node.findall(_nodes.ChordNode))
+            ):
+                base_el = "lyric" if isinstance(word, _nodes.LyricNode) else "chord"
+                base_cell = resolved.get("lyrics" if base_el == "lyric" else "chord") or {}
+                existing = {k: v for k, v in base_cell.items() if v is not None}
+                for attr, value in body_cell.items():
+                    existing.setdefault(attr, value)
+                bg = existing.get("background") or body_bg
+                if bg:
+                    candidate_fg = existing.get("color") or body_cell.get("color") or lyrics_fg
+                    if candidate_fg:
+                        from .dd_resolve import ensure_contrast
+
+                        fixed = ensure_contrast(candidate_fg, bg, config)
+                        if existing.get("color") or (fixed and fixed != candidate_fg):
+                            existing["color"] = fixed
+                if existing:
+                    word_updates[idx] = existing
+        section_results.append((title_cell, body_cell, word_updates))
+    return resolved, per_song, section_results
+
+
+def _stamp_mode_attrs(song_node, resolved, section_results, *, suffix: str = ""):
+    """Stamp ``typography{suffix}`` & section attrs as plain picklable dicts."""
+    from . import nodes as _nodes
+
+    typo_attr = "typography" + suffix
+    title_attr = "typography_title" + suffix
+    body_attr = "typography_body" + suffix
+
+    song_node[typo_attr] = resolved
 
     def _stamp(node, element):
         cell = resolved.get(element)
         if cell:
-            # Store only set (non-None) attrs as plain data.
             plain = {k: v for k, v in cell.items() if v is not None}
             if plain:
-                node["typography"] = plain
+                node[typo_attr] = plain
 
     for node in song_node.findall(_nodes.ChordNode):
         _stamp(node, "chord")
@@ -402,58 +541,107 @@ def stamp_typography(song_node, resolved_global, warn=None, config=None) -> dict
         _stamp(node, "roman")
     for node in song_node.findall(_nodes.KeyNode):
         _stamp(node, "title")
-    # Section-kind styling: each SectionNode carries the resolved title/body
-    # cells (per-kind element over the generic ``section-title``/``-body``), so
-    # the section visitors are node-local. Stored as plain-data attrs.
-    from .dd_resolve import ensure_contrast
 
-    for node in song_node.findall(_nodes.SectionNode):
-        title_chain, body_chain = section_element_names(node.get("kind"))
-        title_cell = _contrast_fix_cell(
-            resolve_element_cell(resolved, title_chain), config
-        )
-        body_cell = _contrast_fix_cell(
-            resolve_element_cell(resolved, body_chain), config
-        )
+    for node, (title_cell, body_cell, word_updates) in zip(
+        song_node.findall(_nodes.SectionNode), section_results
+    ):
         if title_cell:
-            node["typography_title"] = title_cell
+            node[title_attr] = title_cell
         if body_cell:
-            node["typography_body"] = body_cell
-            # Cascade the section-body cell onto the CHORD + LYRIC words in this
-            # section so a section-body ``background`` acts as a per-section
-            # highlight (a marker effect) in all three formats. The node's own
-            # stamped typography wins per-attr; the section body only FILLS
-            # attrs it did not set. Then make each word's color readable on the
-            # highlight background (dark text on a light marker, or vice versa).
-            body_bg = body_cell.get("background")
-            for word in list(node.findall(_nodes.LyricNode)) + list(
+            node[body_attr] = body_cell
+            words = list(node.findall(_nodes.LyricNode)) + list(
                 node.findall(_nodes.ChordNode)
-            ):
-                existing = dict(word.get("typography") or {})
-                for attr, value in body_cell.items():
-                    existing.setdefault(attr, value)
-                bg = existing.get("background") or body_bg
-                if bg and existing.get("color"):
-                    existing["color"] = ensure_contrast(
-                        existing["color"], bg, config
-                    )
+            )
+            for idx, existing in word_updates.items():
                 if existing:
-                    word["typography"] = existing
+                    words[idx][typo_attr] = existing
+
+
+def stamp_typography(song_node, resolved_global, warn=None, config=None) -> dict:
+    """Compute + stamp per-element typography onto a SongNode's child nodes.
+
+    Resolves the per-song typography (global + this song's ``options``), then
+    walks the tree stamping plain-data ``typography`` attrs onto the styleable
+    child nodes so each visitor is node-local (no ancestor walk). When building
+    dual-mode HTML (``doxtr_*`` HTML theme), also stamps ``typography_light``
+    and ``typography_dark`` plain dicts alongside the active ``typography``.
+    """
+    per_song_raw = (song_node.get("options", {}) or {}).get("typography") or {}
+    resolved, per_song_resolved, section_results = _resolve_song_cells_for_mode(
+        song_node,
+        resolved_global,
+        per_song_raw,
+        warn=warn,
+        config=config,
+        mode=None,
+    )
+    if per_song_resolved:
+        from .dd_resolve import contrast_fix_typography
+
+        # Only keep contrast-fixed per-song attrs for the keys originally overridden
+        fixed_all = contrast_fix_typography(per_song_resolved, config, mode=None)
+        song_node["typography_per_song"] = {
+            k: dict(fixed_all.get(k, v)) for k, v in per_song_resolved.items()
+        }
+    _stamp_mode_attrs(song_node, resolved, section_results, suffix="")
+
+    if config is not None and is_dual_mode_html_config(config):
+        global_light = getattr(config, RESOLVED_LIGHT_CONFIG_ATTR, None)
+        if global_light is None:
+            global_light = _resolve_mode_global_typography(
+                config,
+                mode="light",
+                theme_attr="doxtr_music_theme_defaults_light_resolved",
+                warn=warn,
+            )
+        global_dark = getattr(config, RESOLVED_DARK_CONFIG_ATTR, None)
+        if global_dark is None:
+            global_dark = _resolve_mode_global_typography(
+                config,
+                mode="dark",
+                theme_attr="doxtr_music_theme_defaults_dark_resolved",
+                warn=warn,
+            )
+        res_l, _, sec_l = _resolve_song_cells_for_mode(
+            song_node, global_light, per_song_raw, warn=warn, config=config, mode="light"
+        )
+        res_d, _, sec_d = _resolve_song_cells_for_mode(
+            song_node, global_dark, per_song_raw, warn=warn, config=config, mode="dark"
+        )
+        _stamp_mode_attrs(song_node, res_l, sec_l, suffix="_light")
+        _stamp_mode_attrs(song_node, res_d, sec_d, suffix="_dark")
+
     return resolved
 
 
-def _contrast_fix_cell(cell, config):
+def _contrast_fix_cell(cell, config, *, fallback_fg=None):
     """Return ``cell`` with its ``color`` made readable on its own ``background``."""
-    if not cell or not (cell.get("color") and cell.get("background")):
+    if not cell:
         return cell
-    from .dd_resolve import ensure_contrast
+    bg = cell.get("background")
+    color = cell.get("color")
+    if bg and color:
+        from .dd_resolve import ensure_contrast
 
-    fixed = ensure_contrast(cell["color"], cell["background"], config)
-    if fixed == cell["color"]:
-        return cell
-    out = dict(cell)
-    out["color"] = fixed
-    return out
+        fixed = ensure_contrast(color, bg, config)
+        if fixed == color:
+            return cell
+        out = dict(cell)
+        out["color"] = fixed
+        return out
+    if bg and not color and fallback_fg:
+        from .a11y import wcag_contrast_ratio
+        from .dd_resolve import ensure_contrast, _wcag_settings
+
+        ratio = wcag_contrast_ratio(fallback_fg, bg)
+        eff_wcag, _ = _wcag_settings(config)
+        if ratio is not None and ratio < eff_wcag:
+            fixed = ensure_contrast(fallback_fg, bg, config)
+            if fixed and fixed != fallback_fg:
+                out = dict(cell)
+                out["color"] = fixed
+                return out
+    return cell
 
 
 # ---------------------------------------------------------------------------
@@ -463,10 +651,10 @@ def _contrast_fix_cell(cell, config):
 def css_declarations(cell, *, relative_size=False, warn=None) -> str:
     """Render an element's resolved ``{attr: value}`` cell to a CSS style string.
 
-    ``cell`` maps ``font``/``size``/``color`` → value (any subset). Produces an
-    inline-``style`` fragment like ``font-family:serif;color:#c00``. When
-    ``relative_size`` is True (EPUB), an absolute ``size`` unit is downgraded to
-    a relative ``em`` (best effort) + a warning so the reflow model holds.
+    ``cell`` maps ``font``/``size``/``color``/``background`` → value (any subset).
+    Produces an inline-``style`` fragment like ``font-family:serif;color:#c00``.
+    When ``relative_size`` is True (EPUB), an absolute ``size`` unit is downgraded
+    to a relative ``em`` (best effort) + a warning so the reflow model holds.
     Returns ``""`` when nothing is set.
     """
     if not cell:
@@ -485,6 +673,47 @@ def css_declarations(cell, *, relative_size=False, warn=None) -> str:
     background = cell.get("background")
     if background:
         decls.append("background-color:%s" % background)
+    return ";".join(decls)
+
+
+def css_declarations_dual(
+    light_cell,
+    dark_cell,
+    *,
+    default_dark: bool = False,
+    relative_size: bool = False,
+    warn=None,
+) -> str:
+    """Render light/dark CSS declarations with fallback + ``light-dark()``."""
+    lc = light_cell or {}
+    dc = dark_cell or {}
+    if not lc and not dc:
+        return ""
+    emit = warn if warn is not None else logger.warning
+    decls = []
+    font = (dc.get("font") if default_dark else lc.get("font")) or lc.get("font") or dc.get("font")
+    if font:
+        decls.append("font-family:%s" % font)
+    size = (dc.get("size") if default_dark else lc.get("size")) or lc.get("size") or dc.get("size")
+    if size:
+        decls.append("font-size:%s" % _css_size(size, relative_size, emit))
+    for attr, prop in (("color", "color"), ("background", "background-color")):
+        lv = lc.get(attr)
+        dv = dc.get(attr)
+        if not lv and not dv:
+            continue
+        if attr == "background":
+            lv = lv or "transparent"
+            dv = dv or "transparent"
+        if lv and dv and str(lv).lower() != str(dv).lower():
+            fallback = dv if default_dark else lv
+            decls.append("%s:%s" % (prop, fallback))
+            if "var(" not in str(lv) and "var(" not in str(dv):
+                decls.append("%s:light-dark(%s,%s)" % (prop, lv, dv))
+        else:
+            val = (dv if default_dark else lv) or dv or lv
+            if val:
+                decls.append("%s:%s" % (prop, val))
     return ";".join(decls)
 
 
@@ -608,26 +837,226 @@ def _dynamic_selectors(resolved, *, epub):
     return sel
 
 
-def global_typography_style_block(resolved_global, *, epub=False, warn=None) -> str:
+def _selectors_for_elements(
+    resolved, *, epub: bool, song_selectors: bool = True
+) -> dict:
+    """Build element -> CSS selector map for HTML or EPUB."""
+    if not song_selectors:
+        return {
+            "chord": ".doxtr-chord-inline",
+            "roman": ".doxtr-roman",
+        }
+    base_selectors = _EPUB_ELEMENT_SELECTORS if epub else _HTML_ELEMENT_SELECTORS
+    prefix = ".doxtr-song-epub " if epub else ""
+    selectors = dict(base_selectors)
+    selectors["metadata"] = "%s.doxtr-song-meta" % prefix
+    selectors.update(_dynamic_selectors(resolved, epub=epub))
+    selectors.setdefault("section-title", "%s.doxtr-section > .doxtr-section-label" % prefix)
+    selectors.setdefault("section-body", "%s.doxtr-section > .doxtr-section-body" % prefix)
+    return selectors
+
+
+def _prefix_selector_list(prefix: str, selector: str) -> str:
+    return ", ".join("%s %s" % (prefix, part.strip()) for part in selector.split(","))
+
+
+def _epub_dual_style_block(
+    light_resolved: dict,
+    dark_resolved: dict,
+    *,
+    song_selectors: bool = True,
+    warn=None,
+) -> str:
+    """Emit EPUB3-compatible light/dark CSS (no ``light-dark()``/``color-mix()``/``:has()``)."""
+    merged_keys = dict(light_resolved or {})
+    merged_keys.update(dark_resolved or {})
+    selectors = _selectors_for_elements(
+        merged_keys, epub=True, song_selectors=song_selectors
+    )
+    light_rules = []
+    dark_pairs = []
+    for element in merged_keys:
+        selector = selectors.get(element)
+        if not selector:
+            continue
+        ldecls = css_declarations(
+            (light_resolved or {}).get(element) or {}, relative_size=True, warn=warn
+        )
+        if ldecls:
+            light_rules.append("%s { %s; }" % (selector, ldecls))
+        dcell = dict((dark_resolved or {}).get(element) or {})
+        lcell = (light_resolved or {}).get(element) or {}
+        if lcell.get("background") and not dcell.get("background"):
+            dcell["background"] = "transparent"
+        if lcell.get("color") and not dcell.get("color"):
+            dcell["color"] = ((dark_resolved or {}).get("lyrics") or {}).get("color") or "inherit"
+        ddecls = css_declarations(dcell, relative_size=True, warn=warn)
+        if ddecls and ddecls != ldecls:
+            dark_pairs.append((selector, ddecls))
+    if not light_rules and not dark_pairs:
+        return ""
+    parts = list(light_rules)
+    if dark_pairs:
+        parts.append(
+            "@media (prefers-color-scheme: dark) {\n"
+            + "\n".join("  %s { %s; }" % (sel, decls) for sel, decls in dark_pairs)
+            + "\n}"
+        )
+        dark_prefixes = (
+            'html[data-theme="dark"]',
+            'html[data-color-scheme="dark"]',
+            "html.dark",
+            "body.dark",
+            'body[data-theme="dark"]',
+            "body.doxtr-scheme-dark",
+        )
+        for sel, decls in dark_pairs:
+            scoped = ",\n".join(_prefix_selector_list(p, sel) for p in dark_prefixes)
+            parts.append("%s {\n  %s;\n}" % (scoped, decls))
+    return (
+        '<style class="doxtr-music-typography">\n'
+        + "\n".join(parts)
+        + "\n</style>\n"
+    )
+
+
+def _html_dual_style_block(
+    light_resolved: dict,
+    dark_resolved: dict,
+    *,
+    default_dark: bool = False,
+    song_selectors: bool = True,
+    warn=None,
+) -> str:
+    """Emit dual-mode HTML ``<style>`` with CSS vars, ``light-dark()``, and explicit scheme rules."""
+    emit = warn if warn is not None else logger.warning
+    merged_keys = dict(light_resolved or {})
+    merged_keys.update(dark_resolved or {})
+    selectors = _selectors_for_elements(
+        merged_keys, epub=False, song_selectors=song_selectors
+    )
+
+    root_vars = []
+    light_vars = []
+    dark_vars = []
+    ld_vars = []
+    element_rules = []
+
+    for element in merged_keys:
+        selector = selectors.get(element)
+        if not selector:
+            continue
+        lc = (light_resolved or {}).get(element) or {}
+        dc = (dark_resolved or {}).get(element) or {}
+        static_decls = []
+        font = (dc.get("font") if default_dark else lc.get("font")) or lc.get("font") or dc.get("font")
+        if font:
+            static_decls.append("font-family:%s" % font)
+        size = (dc.get("size") if default_dark else lc.get("size")) or lc.get("size") or dc.get("size")
+        if size:
+            static_decls.append("font-size:%s" % _css_size(size, False, emit))
+
+        slug = re.sub(r"[^a-z0-9]+", "-", element.lower()).strip("-") or "el"
+        for attr, prop, suffix in (
+            ("color", "color", "color"),
+            ("background", "background-color", "bg"),
+        ):
+            lv = lc.get(attr)
+            dv = dc.get(attr)
+            if not lv and not dv:
+                continue
+            if attr == "background":
+                lv = lv or "transparent"
+                dv = dv or "transparent"
+            else:
+                lv = lv or "var(--dd-text, currentColor)"
+                dv = dv or "var(--dd-text, currentColor)"
+            if str(lv).lower() == str(dv).lower():
+                static_decls.append("%s:%s" % (prop, lv))
+                continue
+            var_name = "--dm-%s-%s" % (slug, suffix)
+            light_vars.append("  %s: %s;" % (var_name, lv))
+            dark_vars.append("  %s: %s;" % (var_name, dv))
+            root_vars.append("  %s: %s;" % (var_name, dv if default_dark else lv))
+            if "var(" not in str(lv) and "var(" not in str(dv):
+                ld_vars.append("  %s: light-dark(%s, %s);" % (var_name, lv, dv))
+            else:
+                ld_vars.append("  %s: var(--dd-text, currentColor);" % var_name)
+            static_decls.append("%s:var(%s)" % (prop, var_name))
+
+        if static_decls:
+            element_rules.append("%s { %s; }" % (selector, ";".join(static_decls)))
+
+    if not element_rules and not root_vars:
+        return ""
+    blocks = []
+    if root_vars:
+        blocks.append(":root {\n" + "\n".join(root_vars) + "\n}")
+        blocks.append(
+            "@media (prefers-color-scheme: dark) {\n  :root {\n"
+            + "\n".join("  " + line for line in dark_vars)
+            + "\n  }\n}"
+        )
+        if ld_vars:
+            blocks.append(
+                "@supports (color: light-dark(white, black)) {\n  :root {\n"
+                + "\n".join("  " + line for line in ld_vars)
+                + "\n  }\n}"
+            )
+        blocks.append(
+            'html:has(> head > meta[name="color-scheme"][content="light"]),\n'
+            'html[data-color-scheme="light"] {\n'
+            + "\n".join(light_vars)
+            + "\n}"
+        )
+        blocks.append(
+            'html:has(> head > meta[name="color-scheme"][content="dark"]),\n'
+            'html[data-color-scheme="dark"] {\n'
+            + "\n".join(dark_vars)
+            + "\n}"
+        )
+    blocks.extend(element_rules)
+    return (
+        '<style class="doxtr-music-typography">\n'
+        + "\n".join(blocks)
+        + "\n</style>\n"
+    )
+
+
+def global_typography_style_block(
+    resolved_global,
+    *,
+    epub=False,
+    warn=None,
+    light_resolved=None,
+    dark_resolved=None,
+    default_dark=False,
+    song_selectors: bool = True,
+) -> str:
     """Render the GLOBAL typography as a ``<style>`` block, or ``""``.
 
     Only elements with at least one non-``None`` global attr emit a rule.
-    Covers the base elements plus any globally-set dynamic ``section-*`` /
-    ``meta-*`` elements (and the generic ``metadata`` default, which targets
-    every ``.doxtr-song-meta`` row). ``epub=True`` selects the EPUB selectors +
-    relative-size downgrade. Returns ``""`` when nothing is globally set.
+    When ``dark_resolved`` is provided, emits dual-mode CSS (HTML ``light-dark()``
+    + explicit scheme toggles; EPUB3 ``@media`` + dark-class selectors).
     """
+    if dark_resolved is not None:
+        lp = light_resolved if light_resolved is not None else (resolved_global or {})
+        if epub:
+            return _epub_dual_style_block(
+                lp, dark_resolved, song_selectors=song_selectors, warn=warn
+            )
+        return _html_dual_style_block(
+            lp,
+            dark_resolved,
+            default_dark=default_dark,
+            song_selectors=song_selectors,
+            warn=warn,
+        )
     if not resolved_global:
         return ""
-    base_selectors = _EPUB_ELEMENT_SELECTORS if epub else _HTML_ELEMENT_SELECTORS
-    prefix = ".doxtr-song-epub " if epub else ""
-    # The generic ``metadata`` element styles every metadata row + the default.
-    selectors = dict(base_selectors)
-    selectors["metadata"] = "%s.doxtr-song-meta" % prefix
-    selectors.update(_dynamic_selectors(resolved_global, epub=epub))
-    # Also style the generic section title/body when set globally.
-    selectors.setdefault("section-title", "%s.doxtr-section > .doxtr-section-label" % prefix)
-    selectors.setdefault("section-body", "%s.doxtr-section > .doxtr-section-body" % prefix)
+    selectors = _selectors_for_elements(
+        resolved_global, epub=epub, song_selectors=song_selectors
+    )
     rules = []
     for element, cell in resolved_global.items():
         cell = cell or {}
@@ -657,13 +1086,56 @@ def add_global_typography_style(app, pagename, templatename, context, doctree):
     without needing a static asset (dynamic content can't be a shipped file).
     """
     config = getattr(app, "config", None)
-    if config is None:
+    if config is None or doctree is None:
         return
+    from . import nodes as _nodes
+
+    has_song = (
+        next(doctree.findall(_nodes.SongNode), None) is not None
+        or next(doctree.findall(_nodes.LineNode), None) is not None
+    )
+    if not has_song:
+        inline_types = (
+            _nodes.ChordNode,
+            _nodes.RomanNode,
+            _nodes.KeyNode,
+            _nodes.ChordProgressionNode,
+            _nodes.SongListNode,
+            _nodes.SongIndexNode,
+        )
+        if not any(next(doctree.findall(cls), None) is not None for cls in inline_types):
+            return
     resolved_global = getattr(config, RESOLVED_CONFIG_ATTR, None)
     if resolved_global is None:
-        resolved_global = resolve_global_typography(config)
+        resolved_global = refresh_resolved_global_typography(config)
     is_epub = getattr(app.builder, "name", "").startswith("epub")
-    block = global_typography_style_block(resolved_global, epub=is_epub)
+    if is_epub and is_dual_mode_epub_config(config):
+        light_res = getattr(config, RESOLVED_LIGHT_CONFIG_ATTR, None)
+        dark_res = getattr(config, RESOLVED_DARK_CONFIG_ATTR, None)
+        block = global_typography_style_block(
+            resolved_global,
+            epub=True,
+            light_resolved=light_res,
+            dark_resolved=dark_res,
+            song_selectors=has_song,
+        )
+    elif not is_epub and is_dual_mode_html_config(config):
+        light_res = getattr(config, RESOLVED_LIGHT_CONFIG_ATTR, None)
+        dark_res = getattr(config, RESOLVED_DARK_CONFIG_ATTR, None)
+        scheme = str(getattr(config, "doxtr_color_scheme", "auto") or "auto").strip().lower()
+        default_dark = scheme == "dark" or bool(getattr(config, "doxtr_dark_mode", False))
+        block = global_typography_style_block(
+            resolved_global,
+            epub=False,
+            light_resolved=light_res,
+            dark_resolved=dark_res,
+            default_dark=default_dark,
+            song_selectors=has_song,
+        )
+    else:
+        block = global_typography_style_block(
+            resolved_global, epub=is_epub, song_selectors=has_song
+        )
     if block:
         context["metatags"] = context.get("metatags", "") + block
 
@@ -788,7 +1260,12 @@ def _latex_typography_lines(resolved, *, scope):
         # backgrounds render in HTML/EPUB (CSS ``background-color``); LaTeX
         # backgrounds apply to the BLOCK elements (title/metadata/section-title)
         # via :func:`latex_cell_wrap` in the visitors. Font/size/color below.
+        # When a block element (title/metadata) has its own background, its
+        # foreground color is contrast-tuned for that \colorbox (emitted by
+        # latex_cell_wrap -> dm@titlecellfg), not for the bare page (\dmkey).
         color = cell.get("color")
+        if element in ("title", "metadata") and cell.get("background"):
+            color = None
         if color:
             expr, defline = normalize_latex_color(
                 color, define_name="dm@%scolor" % stem
@@ -1041,16 +1518,7 @@ def on_config_inited_typography_late(app, config):
     Recomputes the resolved global from scratch and re-applies the ``dd:`` +
     dark-mode color transform now that the theme has resolved dark mode, so the
     cached dict (read by the HTML/EPUB global ``<style>`` injector) uses the
-    dark palette + dark body-text color in a dark build.
+    dark palette + dark body-text color in a dark build, and dual light/dark
+    caches are populated when building with a dual-mode theme.
     """
-    resolved = resolve_global_typography(config)
-    from .dd_resolve import (
-        contrast_fix_typography,
-        fill_lyrics_body_color,
-        resolve_dd_in_typography,
-    )
-
-    resolved = resolve_dd_in_typography(resolved, config)
-    resolved = fill_lyrics_body_color(resolved, config)
-    resolved = contrast_fix_typography(resolved, config)
-    setattr(config, RESOLVED_CONFIG_ATTR, resolved)
+    refresh_resolved_global_typography(config)

@@ -64,3 +64,38 @@
 .doxtr-roman {
    font-variant: small-caps;
 }
+
+.doxtr-song-epub .doxtr-song-meta-list {
+   margin-block: 0.25em 0.75em;
+}
+
+.doxtr-song-epub .doxtr-song-meta {
+   margin: 0;
+}
+
+.doxtr-song-epub .doxtr-song-meta-label {
+   font-weight: bold;
+   display: inline;
+   margin: 0;
+}
+
+.doxtr-song-epub .doxtr-song-meta-label::after {
+   content: ": ";
+}
+
+.doxtr-song-epub .doxtr-song-meta-value {
+   display: inline;
+   margin: 0;
+}
+
+.doxtr-progression {
+   border-collapse: collapse;
+   margin: 0.5em 0;
+}
+
+.doxtr-progression-cell {
+   border: 1px solid currentColor;
+   border-color: var(--dd-border, currentColor);
+   padding: 0.15em 0.6em;
+   text-align: center;
+}

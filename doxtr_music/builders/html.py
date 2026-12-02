@@ -59,23 +59,91 @@ def _kind_class(kind):
     return safe
 
 
-def _style_attr(node, *, epub=False):
+def _translator_config(translator):
+    if translator is None:
+        return None
+    return getattr(translator, "config", None) or getattr(
+        getattr(translator, "builder", None), "config", None
+    )
+
+
+def _norm_style_val(val):
+    return val.strip().lower() if isinstance(val, str) else val
+
+
+def _dual_diff_cells(lcell, dcell, gl_cell, gd_cell, config):
+    """Keep only light/dark attrs that differ from global light/dark rules."""
+    from doxtr_music.typography import ATTRS
+
+    lc = dict(lcell or {})
+    dc = dict(dcell or {})
+    gl = gl_cell or {}
+    gd = gd_cell or {}
+    diff_l = {}
+    diff_d = {}
+    for attr in ATTRS:
+        lv = lc.get(attr)
+        dv = dc.get(attr)
+        g_lv = gl.get(attr)
+        g_dv = gd.get(attr)
+        if _norm_style_val(lv) == _norm_style_val(g_lv) and _norm_style_val(dv) == _norm_style_val(g_dv):
+            continue
+        if attr in ("color", "background") and (lv or dv) and not (lv and dv):
+            if attr == "background":
+                lv = lv or "transparent"
+                dv = dv or "transparent"
+            else:
+                from doxtr_music.dd_resolve import theme_body_text_color
+
+                lv = lv or g_lv or theme_body_text_color(config, mode="light") or "#111318"
+                dv = dv or g_dv or theme_body_text_color(config, mode="dark") or "#F3F1F8"
+        if lv is not None:
+            diff_l[attr] = lv
+        if dv is not None:
+            diff_d[attr] = dv
+    return diff_l, diff_d
+
+
+def _style_attr(node, *, epub=False, translator=None, element_name=None):
     """Return a per-song ``style="..."`` attr from the stamped typography, or "".
 
     Per-song typography is stamped onto the styleable child nodes (CHUNK-4-1's
     ``stamp_typography``) as a plain ``{attr: value}`` dict under the reserved
-    ``typography`` node attr. Shared class CSS can't vary per song, so per-song
-    styling rides an inline ``style`` (LOCKED). GLOBAL typography rides the
-    injected ``<style>`` class rules instead. Returns ``""`` when nothing is
-    stamped.
-
-    Singer color (CHUNK-4-2) is folded in here as the **color winner**: when a
-    ``singer_color`` is stamped on the node it overrides the typography *color*
-    only (font/size stay), so the element emits a single resolved inline color
-    (no CSS cascade contest). "Resolve in Python, emit once" -- the winner is
-    decided at stamp time; this helper only reads the stamped plain attrs.
+    ``typography`` node attr. When building dual-mode HTML, compares against the
+    injected global `<style>` rules and emits only diffs using ``light-dark()``.
+    Singer color overrides typography *color* while preserving font/size.
     """
-    from doxtr_music.typography import css_declarations
+    from doxtr_music.typography import (
+        RESOLVED_DARK_CONFIG_ATTR,
+        RESOLVED_LIGHT_CONFIG_ATTR,
+        css_declarations,
+        css_declarations_dual,
+        is_dual_mode_html_config,
+    )
+
+    config = _translator_config(translator) if not epub else None
+    if config is not None and is_dual_mode_html_config(config):
+        lcell = dict(node.get("typography_light") or node.get("typography") or {})
+        dcell = dict(node.get("typography_dark") or node.get("typography") or {})
+        sl = node.get("singer_color_light") or node.get("singer_color")
+        sd = node.get("singer_color_dark") or node.get("singer_color")
+        if sl:
+            lcell["color"] = sl
+        if sd:
+            dcell["color"] = sd
+        if not lcell and not dcell:
+            return ""
+        gl_all = getattr(config, RESOLVED_LIGHT_CONFIG_ATTR, None) or {}
+        gd_all = getattr(config, RESOLVED_DARK_CONFIG_ATTR, None) or {}
+        gl = gl_all.get(element_name) if element_name else {}
+        gd = gd_all.get(element_name) if element_name else {}
+        diff_l, diff_d = _dual_diff_cells(lcell, dcell, gl, gd, config)
+        if not diff_l and not diff_d:
+            return ""
+        scheme = str(getattr(config, "doxtr_color_scheme", "auto") or "auto").strip().lower()
+        default_dark = scheme == "dark" or bool(getattr(config, "doxtr_dark_mode", False))
+        decls = css_declarations_dual(diff_l, diff_d, default_dark=default_dark, relative_size=epub)
+        return ' style="%s"' % decls if decls else ""
 
     cell = node.get("typography")
     singer_color = node.get("singer_color")
@@ -90,9 +158,42 @@ def _style_attr(node, *, epub=False):
     return ' style="%s"' % decls
 
 
-def _style_attr_cell(cell, *, epub=False):
+def _style_attr_cell(
+    cell,
+    *,
+    epub=False,
+    translator=None,
+    element_chain=None,
+    light_cell=None,
+    dark_cell=None,
+):
     """Return a ``style="..."`` attr from a resolved ``{attr: value}`` cell, or ""."""
-    from doxtr_music.typography import css_declarations
+    from doxtr_music.typography import (
+        RESOLVED_DARK_CONFIG_ATTR,
+        RESOLVED_LIGHT_CONFIG_ATTR,
+        css_declarations,
+        css_declarations_dual,
+        is_dual_mode_html_config,
+        resolve_element_cell,
+    )
+
+    config = _translator_config(translator) if not epub else None
+    if config is not None and is_dual_mode_html_config(config):
+        lcell = light_cell if light_cell is not None else cell
+        dcell = dark_cell if dark_cell is not None else cell
+        if not lcell and not dcell:
+            return ""
+        gl_all = getattr(config, RESOLVED_LIGHT_CONFIG_ATTR, None) or {}
+        gd_all = getattr(config, RESOLVED_DARK_CONFIG_ATTR, None) or {}
+        gl = resolve_element_cell(gl_all, element_chain) if element_chain else {}
+        gd = resolve_element_cell(gd_all, element_chain) if element_chain else {}
+        diff_l, diff_d = _dual_diff_cells(lcell, dcell, gl, gd, config)
+        if not diff_l and not diff_d:
+            return ""
+        scheme = str(getattr(config, "doxtr_color_scheme", "auto") or "auto").strip().lower()
+        default_dark = scheme == "dark" or bool(getattr(config, "doxtr_dark_mode", False))
+        decls = css_declarations_dual(diff_l, diff_d, default_dark=default_dark, relative_size=epub)
+        return ' style="%s"' % decls if decls else ""
 
     if not cell:
         return ""
@@ -172,16 +273,24 @@ def _visit_song(self, node):
     # even when the song has no {title} metadata (empty then). Title styling
     # (font/size/color/background) comes from the resolved ``title`` cell.
     resolved_typo = node.get("typography") or {}
+    resolved_light = node.get("typography_light") or resolved_typo
+    resolved_dark = node.get("typography_dark") or resolved_typo
     title_text = _esc(self, title) if has_title else ""
     title_id_attr = ' id="%s"' % self.attval(title_id) if title_id else ""
-    title_style = _style_attr_cell(resolved_typo.get("title"))
+    title_style = _style_attr_cell(
+        resolved_typo.get("title"),
+        translator=self,
+        element_chain=("title",),
+        light_cell=resolved_light.get("title"),
+        dark_cell=resolved_dark.get("title"),
+    )
     self.body.append(
         '<p class="doxtr-song-title"%s%s>%s</p>\n'
         % (title_id_attr, title_style, title_text)
     )
     # Song-metadata block: render each renderable metadata row (key/tempo/…)
     # styled by its per-key cell (``meta-<key>`` over the generic ``metadata``).
-    _emit_song_meta(self, meta, resolved_typo)
+    _emit_song_meta(self, meta, resolved_typo, resolved_light=resolved_light, resolved_dark=resolved_dark)
     # CHUNK-5-4 html_visit plugin hook: HTML-only custom injection point. The
     # hook(s) append to ``translator.body`` INSIDE a ``.doxtr-hook`` wrapper,
     # which the COPY_SAFE_ORDER_HTML strip removes by construction — so injected
@@ -222,7 +331,7 @@ def _depart_song(self, node):
     self.body.append("</div>\n")
 
 
-def _emit_song_meta(self, meta, resolved_typo):
+def _emit_song_meta(self, meta, resolved_typo, *, resolved_light=None, resolved_dark=None):
     """Render the visible song-metadata block (key/tempo/…), per-key styled.
 
     Each row is ``<p class="doxtr-song-meta doxtr-song-meta-<key>">`` with a
@@ -237,10 +346,21 @@ def _emit_song_meta(self, meta, resolved_typo):
     rows = list(_iter_display_meta(meta))
     if not rows:
         return
+    l_typo = resolved_light if resolved_light is not None else resolved_typo
+    d_typo = resolved_dark if resolved_dark is not None else resolved_typo
     self.body.append('<dl class="doxtr-song-meta-list">\n')
     for key, label, value in rows:
-        cell = resolve_element_cell(resolved_typo, meta_element_names(key))
-        style = _style_attr_cell(cell)
+        chain = meta_element_names(key)
+        cell = resolve_element_cell(resolved_typo, chain)
+        lcell = resolve_element_cell(l_typo, chain)
+        dcell = resolve_element_cell(d_typo, chain)
+        style = _style_attr_cell(
+            cell,
+            translator=self,
+            element_chain=chain,
+            light_cell=lcell,
+            dark_cell=dcell,
+        )
         self.body.append(
             '<div class="doxtr-song-meta doxtr-song-meta-%s"%s>'
             '<dt class="doxtr-song-meta-label">%s</dt>'
@@ -255,14 +375,24 @@ def _emit_song_meta(self, meta, resolved_typo):
 # ---------------------------------------------------------------------------
 
 def _visit_section(self, node):
+    from doxtr_music.typography import section_element_names
+
     kind = _kind_class(node.get("kind"))
     label = node.get("label") or ""
     cls = "doxtr-section"
     if kind:
         cls += " doxtr-section-%s" % kind
     self.body.append('<section class="%s">\n' % cls)
+    title_chain, body_chain = section_element_names(node.get("kind"))
     if label:
-        title_style = _style_attr_cell(node.get("typography_title"))
+        title_cell = node.get("typography_title")
+        title_style = _style_attr_cell(
+            title_cell,
+            translator=self,
+            element_chain=title_chain,
+            light_cell=node.get("typography_title_light", title_cell),
+            dark_cell=node.get("typography_title_dark", title_cell),
+        )
         self.body.append(
             '<p class="doxtr-section-label"%s>%s</p>\n'
             % (title_style, _esc(self, label))
@@ -270,7 +400,14 @@ def _visit_section(self, node):
     # A body wrapper carries the section-body styling (font/size/color/bg) so it
     # applies to the whole section's lines. Always emitted (even unstyled) so
     # the DOM shape is stable and the global ``section-body`` CSS has a target.
-    body_style = _style_attr_cell(node.get("typography_body"))
+    body_cell = node.get("typography_body")
+    body_style = _style_attr_cell(
+        body_cell,
+        translator=self,
+        element_chain=body_chain,
+        light_cell=node.get("typography_body_light", body_cell),
+        dark_cell=node.get("typography_body_dark", body_cell),
+    )
     self.body.append('<div class="doxtr-section-body"%s>\n' % body_style)
 
 
@@ -526,7 +663,11 @@ def _visit_chord(self, node):
         display = resolve_chord_display(node, self.config)
         self.body.append(
             '<span class="doxtr-chord-inline" data-chord="%s"%s>%s</span>'
-            % (self.attval(effective), _style_attr(node), _esc(self, display))
+            % (
+                self.attval(effective),
+                _style_attr(node, translator=self, element_name="chord"),
+                _esc(self, display),
+            )
         )
         return
     # A song chord: COLLECT it into the current line buffer (rendered in column
@@ -570,7 +711,7 @@ def _chord_span_html(self, node, intra_word_offset=None):
     effective = node.get("transposed") or chord
     display = resolve_chord_display(node, self.config)
     inner = _chord_inner_html(self, node, display)
-    style = _style_attr(node)
+    style = _style_attr(node, translator=self, element_name="chord")
     if intra_word_offset:
         # Merge the intra-word offset into the inline style (logical property).
         decl = "inset-inline-start:%dch" % intra_word_offset
@@ -601,7 +742,14 @@ def _chord_inner_html(self, node, display):
     parts = resolve_chord_display_parts(node, self.config)
     if len(parts) == 1:
         return _esc(self, display)
-    roman_style = _style_attr_cell(node.get("roman_typography"))
+    roman_cell = node.get("roman_typography")
+    roman_style = _style_attr_cell(
+        roman_cell,
+        translator=self,
+        element_chain=("roman",),
+        light_cell=node.get("roman_typography_light", roman_cell),
+        dark_cell=node.get("roman_typography_dark", roman_cell),
+    )
     out = []
     for kind, text in parts:
         if kind == "roman":
@@ -645,7 +793,10 @@ def _lyric_span_html(self, node):
     """Return the selectable ``.doxtr-lyric`` span markup (the only copyable text)."""
     return (
         '<span class="doxtr-lyric"%s>%s</span>'
-        % (_style_attr(node), _esc(self, node.astext()))
+        % (
+            _style_attr(node, translator=self, element_name="lyrics"),
+            _esc(self, node.astext()),
+        )
     )
 
 
@@ -706,13 +857,19 @@ def _visit_roman(self, node):
     if node.get("inline_role"):
         self.body.append(
             '<span class="doxtr-roman"%s>%s</span>'
-            % (_style_attr(node), _esc(self, numeral))
+            % (
+                _style_attr(node, translator=self, element_name="roman"),
+                _esc(self, numeral),
+            )
         )
         return
     self.body.append(
         '<span class="doxtr-roman" role="img" aria-label="%s"%s>%s</span>'
-        % (self.attval(roman_aria_label(numeral)), _style_attr(node),
-           _esc(self, numeral))
+        % (
+            self.attval(roman_aria_label(numeral)),
+            _style_attr(node, translator=self, element_name="roman"),
+            _esc(self, numeral),
+        )
     )
 
 

@@ -178,6 +178,38 @@
 }
 .doxtr-progression-cell {
    border: 1px solid currentColor;
+   border-color: var(--dd-border, currentColor);
    padding: 0.15em 0.6em;
    text-align: center;
+}
+
+/* Zero-specificity theme token defaults so themed builds (e.g. doxtr_core)
+ * automatically inherit WCAG-checked light/dark colors while letting explicit
+ * global <style> rules and per-song inline styles override cleanly. */
+:where(.doxtr-song) {
+   color: var(--dd-text, inherit);
+}
+
+:where(.doxtr-song-title) {
+   color: var(--dd-primary, inherit);
+}
+
+:where(.doxtr-section-label) {
+   color: var(--dd-text, inherit);
+}
+
+:where(.doxtr-chord, .doxtr-chord-inline) {
+   color: var(--dd-accent, inherit);
+}
+
+:where(.doxtr-lyric) {
+   color: var(--dd-text, inherit);
+}
+
+:where(.doxtr-song-meta) {
+   color: var(--dd-text-muted, inherit);
+}
+
+:where(.doxtr-song-meta-value) {
+   color: var(--dd-text, inherit);
 }

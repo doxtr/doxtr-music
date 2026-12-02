@@ -157,9 +157,31 @@ def stamp_singer_colors(song_node, config, warn=None) -> dict:
     # dark mode — so singer colors adapt exactly like every other doxtr-music
     # color (and like the rest of the themed document). A ``dd:`` value without
     # the theme installed raises an actionable error (via resolve_dd_color).
+    effective_light = None
+    effective_dark = None
     if effective and config is not None:
         from .dd_resolve import resolve_dd_color
+        from .typography import is_dual_mode_epub_config, is_dual_mode_html_config
 
+        if is_dual_mode_html_config(config) or is_dual_mode_epub_config(config):
+            effective_light = {
+                singer: resolve_dd_color(
+                    color,
+                    config,
+                    context_label="doxtr_music_singer_colors",
+                    mode="light",
+                )
+                for singer, color in effective.items()
+            }
+            effective_dark = {
+                singer: resolve_dd_color(
+                    color,
+                    config,
+                    context_label="doxtr_music_singer_colors",
+                    mode="dark",
+                )
+                for singer, color in effective.items()
+            }
         effective = {
             singer: resolve_dd_color(
                 color, config, context_label="doxtr_music_singer_colors"
@@ -179,10 +201,24 @@ def stamp_singer_colors(song_node, config, warn=None) -> dict:
             )
             continue
         span["singer_color"] = color
+        l_color = effective_light.get(singer) if effective_light else None
+        d_color = effective_dark.get(singer) if effective_dark else None
+        if l_color:
+            span["singer_color_light"] = l_color
+        if d_color:
+            span["singer_color_dark"] = d_color
         for child in span.findall(_nodes.ChordNode):
             child["singer_color"] = color
+            if l_color:
+                child["singer_color_light"] = l_color
+            if d_color:
+                child["singer_color_dark"] = d_color
         for child in span.findall(_nodes.LyricNode):
             child["singer_color"] = color
+            if l_color:
+                child["singer_color_light"] = l_color
+            if d_color:
+                child["singer_color_dark"] = d_color
     return effective
 
 

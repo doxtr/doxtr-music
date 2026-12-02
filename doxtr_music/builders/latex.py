@@ -305,9 +305,13 @@ def _visit_song(self, node):
     # Per-song typography (CHUNK-4-1) LaTeX mechanism #2: a scoped TeX group that
     # \def's ONLY the overridden attr-macros (inheriting global for the rest) --
     # the LaTeX analog of HTML inline style. Global typography is handled by the
-    # preamble contributor (mechanism #1). The song's OWN override delta lives
-    # in node['options']['typography'] (parsed by 1-4's _options.py).
-    per_song = (node.get("options") or {}).get("typography")
+    # preamble contributor (mechanism #1). Prefer the stamped dark/WCAG-resolved
+    # per-song delta (``typography_per_song``) when available.
+    per_song = (
+        node["typography_per_song"]
+        if "typography_per_song" in node
+        else (node.get("options") or {}).get("typography")
+    )
     open_tex, close_tex = song_typography_latex_group(per_song)
     node["_dm_song_group_close"] = close_tex
     self.body.append(open_tex)

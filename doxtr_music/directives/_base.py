@@ -283,10 +283,16 @@ class SongDirectiveBase(Directive):
         # typography element; stash its resolved cell on each chord so the
         # visitors can style the numeral independently of the chord.
         roman_cell = None
+        roman_light = None
+        roman_dark = None
         if mode == "alongside":
             resolved_typo = node.get("typography") or {}
             cell = resolved_typo.get("roman") or {}
             roman_cell = {k: v for k, v in cell.items() if v is not None} or None
+            lcell = (node.get("typography_light") or {}).get("roman") or {}
+            roman_light = {k: v for k, v in lcell.items() if v is not None} or None
+            dcell = (node.get("typography_dark") or {}).get("roman") or {}
+            roman_dark = {k: v for k, v in dcell.items() if v is not None} or None
         for chord in node.findall(_nodes.ChordNode):
             # Inline-role chords (:chord:) are prose, not analyzed song chords.
             if chord.get("inline_role"):
@@ -296,6 +302,10 @@ class SongDirectiveBase(Directive):
                 chord["roman_format"] = fmt
                 if roman_cell:
                     chord["roman_typography"] = dict(roman_cell)
+                if roman_light:
+                    chord["roman_typography_light"] = dict(roman_light)
+                if roman_dark:
+                    chord["roman_typography_dark"] = dict(roman_dark)
 
     def _stamp_singer_colors(self, node):
         """Stamp the resolved winning singer color onto each singer run (4-2).
@@ -345,20 +355,33 @@ class SongDirectiveBase(Directive):
                 pass
 
         try:
-            # CHUNK-7-1: feed the theme-resolved effective background (HTML+EPUB)
-            # into the contrast check; falls back to the a11y #ffffff default
-            # when no theme background resolved (config-attr read, never import).
+            # Feed theme-resolved effective background and WCAG level into
+            # check_song_contrast; fall back cleanly to DEFAULT_BACKGROUND.
             from doxtr_music.a11y import DEFAULT_BACKGROUND
+            from doxtr_music.dd_resolve import theme_page_background
 
             config = self._config()
             background = DEFAULT_BACKGROUND
+            aa_normal = None
             if config is not None:
                 resolved_bg = getattr(
                     config, "doxtr_music_theme_background_resolved", None
                 )
                 if resolved_bg:
                     background = resolved_bg
-            check_song_contrast(node, warn=_warn, background=background)
+                else:
+                    active_bg = theme_page_background(config)
+                    if active_bg:
+                        background = active_bg
+                raw_wcag = (
+                    getattr(config, "_doxtr_resolved_wcag_level", None)
+                    or getattr(config, "doxtr_wcag_level", None)
+                )
+                if raw_wcag is not None:
+                    aa_normal = float(raw_wcag)
+            check_song_contrast(
+                node, warn=_warn, background=background, aa_normal=aa_normal
+            )
         except Exception:  # pragma: no cover - advisory, never break a build
             pass
 

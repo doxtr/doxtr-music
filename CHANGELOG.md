@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-12-02
+
+### Bug Fixes
+
+- **Dark-mode WCAG contrast across HTML, PDF, and EPUB.** Reworked palette and
+  song card resolution to enforce WCAG 2.1 AA contrast ratios in light and dark
+  modes via lazy `doxtr-theme-core` helpers and dual-mode CSS tokens.
+
 ## 0.2.0 — 2026-11-30
 
 ### New Features & Changes

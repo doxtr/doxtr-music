@@ -25,16 +25,16 @@ jobs:
       - uses: actions/checkout@v6
       
       - name: Pull container image
-        run: docker pull doxtr/reactor:0.1.5
+        run: docker pull doxtr/reactor:latest
 
       - name: Run test harness
         run: |
           docker run --rm \
             -v ${{ github.workspace }}:/workspaces/docs \
             -w /workspaces/docs \
-            doxtr/reactor:0.1.5 \
+            doxtr/reactor:latest \
             bash -c '
-              pip install -e /workspaces/docs &&
+              pip install --upgrade "doxtr-theme-core>=0.5.0" && pip install -e /workspaces/docs &&
               cd test_harness &&
               python test_runner.py --fail-on-pending
             '
@@ -49,9 +49,9 @@ jobs:
           docker run --rm \
             -v ${{ github.workspace }}:/workspaces/docs \
             -w /workspaces/docs \
-            doxtr/reactor:0.1.5 \
+            doxtr/reactor:latest \
             bash -c '
-              pip install -e /workspaces/docs &&
+              pip install --upgrade "doxtr-theme-core>=0.5.0" && pip install -e /workspaces/docs &&
               pip install pytest pytest-cov defusedxml &&
               python -m pytest test_harness/ tests/ -v --tb=short -m slow &&
               python -m pytest test_harness/ tests/ -v --tb=short \
@@ -85,14 +85,14 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Pull container image
-        run: docker pull doxtr/reactor:0.1.5
+        run: docker pull doxtr/reactor:latest
       
       - name: Run doc8 on RST files
         run: |
           docker run --rm \
             -v ${{ github.workspace }}:/workspaces/docs \
             -w /workspaces/docs/test_harness \
-            doxtr/reactor:0.1.5 \
+            doxtr/reactor:latest \
             bash -c 'for f in source/_test_cases/*.rst; do
                 echo "Checking $f..."
                 doc8 --config .doc8.ini "$f" || exit 1

@@ -247,9 +247,11 @@ def size_is_large(size, *, bold=False):
     return pt >= 14.0 if bold else pt >= 18.0
 
 
-def _threshold_for(size):
+def _threshold_for(size, *, aa_normal=None):
     """Return the AA contrast threshold for a resolved size (size-aware)."""
-    return AA_LARGE if size_is_large(size) else AA_NORMAL
+    normal = float(aa_normal) if aa_normal is not None else AA_NORMAL
+    large = AA_LARGE if normal <= AA_NORMAL else 4.5
+    return large if size_is_large(size) else normal
 
 
 # ---------------------------------------------------------------------------
@@ -257,75 +259,108 @@ def _threshold_for(size):
 # ---------------------------------------------------------------------------
 
 def _resolved_element_colors(song_node):
-    """Yield ``(element, color, size)`` for each song element with a set color.
+    """Yield ``(element, color, size, element_bg)`` for each styled element.
 
-    Reads the single **resolved emitted** color per element:
-
-    * The song-level typography dict (``song_node['typography']``) supplies the
-      title/metadata/roman/chord/lyrics colors + sizes (CHUNK-4-1).
-    * Where a run's WINNING singer color (CHUNK-4-2) overrides an element color,
-      the stamped ``singer_color`` is the emitted color for that run's chord /
-      lyric nodes — so those are validated with the singer color, not the
-      typography candidate (we validate the *single emitted* color, not both).
-
-    Only elements with a non-None color are yielded (an unset color inherits the
-    theme foreground, which is not knowable here → skipped).
+    Reads resolved emitted colors across song-level elements, dynamic metadata/
+    section elements, and winning multi-singer runs. When an element carries
+    its own ``background`` (e.g. a titled badge or highlighted lyric section),
+    that background is yielded so contrast is evaluated against it rather than
+    the page background.
     """
     from . import nodes as _nodes
 
     typo = song_node.get("typography") or {}
-    # Song-level elements (title / metadata) — one resolved cell each.
     for element in ("title", "metadata", "roman", "chord", "lyrics"):
         cell = typo.get(element) or {}
+        if not isinstance(cell, dict):
+            continue
         color = cell.get("color")
         if color:
-            yield (element, color, cell.get("size"))
+            yield (element, color, cell.get("size"), cell.get("background"))
+
+    for key in sorted(typo):
+        if key in ("title", "metadata", "roman", "chord", "lyrics"):
+            continue
+        if key.startswith("meta-"):
+            cell = typo.get(key) or {}
+            if isinstance(cell, dict) and cell.get("color"):
+                yield (key, cell["color"], cell.get("size"), cell.get("background"))
+
+    for sec in song_node.findall(_nodes.SectionNode):
+        kind = sec.get("kind") or "section"
+        tcell = sec.get("typography_title") or {}
+        if isinstance(tcell, dict) and tcell.get("color"):
+            yield (
+                "section-%s-title" % kind,
+                tcell["color"],
+                tcell.get("size"),
+                tcell.get("background"),
+            )
+        bcell = sec.get("typography_body") or {}
+        if isinstance(bcell, dict) and bcell.get("color"):
+            yield (
+                "section-%s-body" % kind,
+                bcell["color"],
+                bcell.get("size"),
+                bcell.get("background"),
+            )
 
     # Per-run singer-color winners override the emitted chord/lyric color.
     seen = set()
     for span in song_node.findall(_nodes.SingerSpanNode):
         color = span.get("singer_color")
-        if not color or color in seen:
+        if not color:
             continue
-        seen.add(color)
-        # Use the chord/lyrics size for the threshold when available.
+        # Check whether words in this singer span sit on a section highlight bg
+        span_bg = None
+        for child in list(span.findall(_nodes.LyricNode)) + list(
+            span.findall(_nodes.ChordNode)
+        ):
+            ctypo = child.get("typography") or {}
+            if isinstance(ctypo, dict) and ctypo.get("background"):
+                span_bg = ctypo["background"]
+                break
+        if (color, span_bg) in seen:
+            continue
+        seen.add((color, span_bg))
         size = (typo.get("chord") or {}).get("size")
-        yield ("singer", color, size)
+        yield ("singer", color, size, span_bg)
 
 
-def check_song_contrast(song_node, warn=None, background=DEFAULT_BACKGROUND):
-    """Warn (not fail) when a resolved emitted color is sub-AA vs ``background``.
+def check_song_contrast(
+    song_node,
+    warn=None,
+    background=DEFAULT_BACKGROUND,
+    *,
+    aa_normal=None,
+):
+    """Warn (not fail) when a resolved emitted color is sub-AA vs its background.
 
-    Validates the **single resolved emitted color** per element (post-singer
-    precedence) against the ``background`` heuristic (default ``#ffffff``;
-    CHUNK-7-1 feeds a resolved value), using the size-aware threshold
-    (4.5:1 normal / 3:1 large). Renders as-authored regardless (warn-not-fail —
-    correct given background uncertainty; never mutates a color or fails the
-    build). When either color is not hex-parseable the check is **skipped** (no
-    warning) — the ratio is genuinely unknown.
-
-    ``warn`` is an optional ``(message) -> None`` sink (defaults to the module
-    logger's ``warning``), keeping the helper unit-testable without a Sphinx app.
-    Returns the list of ``(element, ratio)`` pairs that warned (for tests).
+    Validates each resolved emitted color against the element's own
+    ``background`` (when present) or ``background`` (the active theme page
+    background or ``#ffffff`` fallback), using the size-aware threshold.
     """
     emit = warn if warn is not None else _LOG.warning
-    bg_lum = relative_luminance(background)
-    if bg_lum is None:
-        # Background genuinely unknown / unparseable → skip silently.
-        return []
+    page_lum = relative_luminance(background)
     warned = []
-    for element, color, size in _resolved_element_colors(song_node):
-        ratio = wcag_contrast_ratio(color, background)
+    for element, color, size, element_bg in _resolved_element_colors(song_node):
+        eff_bg = (
+            element_bg
+            if (element_bg and relative_luminance(element_bg) is not None)
+            else background
+        )
+        if page_lum is None and eff_bg == background:
+            continue
+        ratio = wcag_contrast_ratio(color, eff_bg)
         if ratio is None:
             continue  # non-hex color → ratio unknown → skip (no warning)
-        threshold = _threshold_for(size)
+        threshold = _threshold_for(size, aa_normal=aa_normal)
         if ratio < threshold:
             warned.append((element, ratio))
             emit(
                 "[doxtr-music] Low contrast: %s color %s on background %s has "
                 "ratio %.2f:1 (WCAG 2.1 AA needs %.1f:1); rendering as-authored. "
-                "The assumed background is a %s heuristic (theme/reader may "
-                "differ)." % (element, color, background, ratio, threshold,
-                              DEFAULT_BACKGROUND)
+                "Page background reference: %s."
+                % (element, color, eff_bg, ratio, threshold, background)
             )
     return warned

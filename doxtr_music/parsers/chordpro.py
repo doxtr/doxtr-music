@@ -2,7 +2,7 @@
 
 :func:`parse_chordpro` turns raw ChordPro text into the locked
 ``(tokens, song_meta)`` contract (see :mod:`doxtr_music.tokens`). It is a pure
-function with no Sphinx/Docutils/``doxtr_pdf_theme_core`` dependency so the CLI
+function with no Sphinx/Docutils/``doxtr_pdf_layout_core`` dependency so the CLI
 (CHUNK-6-3) and song-include (CHUNK-3-5) can call it directly.
 
 The hardest, drift-prone logic (lyric word-splitting, per-word lyric-relative

@@ -123,7 +123,7 @@ def reset_hook_registry() -> None:
 def _register(store: List[Callable], fn: Callable, name: str) -> None:
     """Validate + append ``fn`` to ``store``; warn (not raise) on misuse.
 
-    Parity with ``doxtr_pdf_theme_core.register_preamble_hook`` /
+    Parity with ``doxtr_pdf_layout_core.register_preamble_hook`` /
     ``register_ast_processor`` (validate-callable + append). Diverges only in
     the failure mode: this extension **warns and ignores** (never raises) so a
     misconfigured hook never breaks a build. Late registration (after

@@ -11,7 +11,7 @@ the pure parser layer and the ``doxtr-music-convert`` CLI remain importable
 without pulling in Sphinx.
 """
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 __all__ = [
     "setup",
@@ -169,9 +169,9 @@ def _register_static_assets(app):
 
 
 def _maybe_autoload_theme_core(app):
-    """Auto-load ``doxtr_pdf_theme_core`` as a Sphinx extension when installed.
+    """Auto-load ``doxtr_pdf_layout_core`` as a Sphinx extension when installed.
 
-    doxtr-music is a *soft* consumer of doxtr-pdf-theme-core: when the theme is
+    doxtr-music is a *soft* consumer of doxtr-pdf-layout-core: when the theme is
     the active theme, doxtr-music picks up its font/palette (CHUNK-7-1). This
     helper removes the requirement that a user list the theme *before*
     doxtr_music in ``extensions``: if the package is importable, we load it via
@@ -195,7 +195,7 @@ def _maybe_autoload_theme_core(app):
         return
 
     loaded_any = False
-    for pkg in ("doxtr_theme_core", "doxtr_pdf_theme_core"):
+    for pkg in ("doxtr_theme_core", "doxtr_pdf_layout_core"):
         try:
             spec = importlib.util.find_spec(pkg)
         except (ImportError, ValueError):  # pragma: no cover - defensive
@@ -251,7 +251,7 @@ def setup(app):
     from .roles import register_roles
 
     app.require_sphinx("5.0")
-    # Auto-load doxtr-pdf-theme-core when it is installed, so a user does NOT
+    # Auto-load doxtr-pdf-layout-core when it is installed, so a user does NOT
     # have to list it before doxtr_music in ``extensions`` for the theme
     # font/palette pickup (CHUNK-7-1) to work. Soft + defensive: only when the
     # package is importable, and ``setup_extension`` is idempotent (a no-op if

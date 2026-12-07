@@ -53,7 +53,7 @@ text alternative (``<title>``/``<desc>`` or adjacent visually-hidden text) —
 reserved now so ``svg`` is not a silent WCAG 1.1.1 trap. **CHUNK-4-3 owns EPUB
 a11y; this chunk provides the wrapper hook.**
 
-Soft dependency: this module never imports ``doxtr_pdf_theme_core`` and reads no
+Soft dependency: this module never imports ``doxtr_pdf_layout_core`` and reads no
 ``doxtr_music_*`` config value (keeps the CHUNK-0-3 centralized-registration
 invariant; a future ``doxtr_music_epub_strategy`` would be added to the 0-3
 manifest when the ``svg`` strategy lands).

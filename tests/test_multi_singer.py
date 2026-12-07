@@ -369,7 +369,7 @@ def test_i18n_localized_chord_in_singer_span(tmp_path):
 
 import importlib.util as _ilu  # noqa: E402
 
-_HAS_THEME = _ilu.find_spec("doxtr_pdf_theme_core") is not None
+_HAS_THEME = _ilu.find_spec("doxtr_pdf_layout_core") is not None
 
 
 def _theme_config(dark=False):
@@ -382,7 +382,7 @@ def _theme_config(dark=False):
     src = root / "src"
     src.mkdir()
     (src / "conf.py").write_text(
-        'extensions = ["doxtr_music", "doxtr_pdf_theme_core"]\n', encoding="utf-8"
+        'extensions = ["doxtr_music", "doxtr_pdf_layout_core"]\n', encoding="utf-8"
     )
     (src / "index.rst").write_text("t\n=\n\nx\n", encoding="utf-8")
     app = Sphinx(
@@ -404,7 +404,7 @@ def _duet(colors):
     return build_nodes(tokens, {}, options={"singer_colors": colors})
 
 
-@pytest.mark.skipif(not _HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not _HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_singer_static_color_inverted_in_dark_mode():
     song = _duet({"A": "#1a6e1a"})
     light = stamp_singer_colors(song, _theme_config(dark=False))["A"]
@@ -414,7 +414,7 @@ def test_singer_static_color_inverted_in_dark_mode():
     assert dark.lower() != "#1a6e1a"             # soft-inverted for dark
 
 
-@pytest.mark.skipif(not _HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not _HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_singer_dd_expression_resolves_against_palette():
     song = _duet({"A": "dd:primary"})
     light = stamp_singer_colors(song, _theme_config(dark=False))["A"]

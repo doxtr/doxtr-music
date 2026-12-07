@@ -359,7 +359,7 @@ def test_no_sphinx_docutils_theme_import_static():
     import ast
 
     root = pathlib.Path(chordpro_mod.__file__).parent
-    forbidden_roots = {"sphinx", "docutils", "doxtr_pdf_theme_core"}
+    forbidden_roots = {"sphinx", "docutils", "doxtr_pdf_layout_core"}
     for py in root.glob("*.py"):
         tree = ast.parse(py.read_text(encoding="utf-8"), filename=str(py))
         for node in ast.walk(tree):

@@ -5,7 +5,7 @@ Localize chord **letter names** into regional systems
 render-time chord-display string. This module is pure: it consumes
 :mod:`doxtr_music.engine.theory` (``parse_chord`` / ``ChordParts``) and
 re-implements no chord parsing. It imports nothing from Sphinx / Docutils /
-``doxtr_pdf_theme_core``.
+``doxtr_pdf_layout_core``.
 
 Canonical chord-display resolution order (LOCKED, CHUNK-3-4 owns the statement)::
 

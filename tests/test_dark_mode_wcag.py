@@ -11,7 +11,7 @@ Covers:
    CSS safety (no ``light-dark()``, ``:has()``, ``color-mix()``, ``:where()``, or
    ``position:absolute``), plus non-song page selector scoping.
 4. ``a11y.check_song_contrast`` element-local background checks and standalone
-   fallback when ``doxtr_theme_core`` / ``doxtr_pdf_theme_core`` are unavailable.
+   fallback when ``doxtr_theme_core`` / ``doxtr_pdf_layout_core`` are unavailable.
 """
 
 from __future__ import annotations
@@ -29,9 +29,9 @@ import pytest
 from doxtr_music import a11y, dd_resolve, nodes as dm_nodes
 
 HAS_THEME_CORE = importlib.util.find_spec("doxtr_theme_core") is not None
-HAS_PDF_CORE = importlib.util.find_spec("doxtr_pdf_theme_core") is not None
-HAS_HTML_CORE = importlib.util.find_spec("doxtr_html_theme_core") is not None
-HAS_EPUB_CORE = importlib.util.find_spec("doxtr_epub_theme_core") is not None
+HAS_PDF_CORE = importlib.util.find_spec("doxtr_pdf_layout_core") is not None
+HAS_HTML_CORE = importlib.util.find_spec("doxtr_html_layout_core") is not None
+HAS_EPUB_CORE = importlib.util.find_spec("doxtr_epub_layout_core") is not None
 HAS_AUBERGINE = importlib.util.find_spec("doxtr_theme_aubergine") is not None
 HAS_SOLARIZED = importlib.util.find_spec("doxtr_theme_solarized") is not None
 
@@ -168,7 +168,7 @@ def _assert_paired_colorbox_contrast(
             ),
         ),
         pytest.param(
-            "doxtr_pdf_theme_core",
+            "doxtr_pdf_layout_core",
             "#242424",
             (
                 '{"title": {"color": "dd:primary"}, '
@@ -260,7 +260,7 @@ def test_aubergine_dual_mode_html_tokens_and_overrides(tmp_path: Path):
         'project = "MusicHTML"\n'
         'author = "Test"\n'
         'extensions = ["doxtr_theme_aubergine", "doxtr_music"]\n'
-        'html_theme = "doxtr_aubergine"\n'
+        'html_theme = "doxtr_atlas"\n'
         'doxtr_color_scheme = "auto"\n'
         'doxtr_music_typography = {"section-highlight-body": {"background": "dd:warning:lighten:70"}}\n'
         'doxtr_music_singer_colors = {"A": "#1A3D7A", "B": "dd:primary"}\n'
@@ -356,7 +356,7 @@ def test_aubergine_epub_schemes_and_safety(tmp_path: Path, scheme: str):
         'project = "MusicEPUB"\n'
         'author = "Test"\n'
         'extensions = ["doxtr_theme_aubergine", "doxtr_music"]\n'
-        'epub_theme = "doxtr_epub_aubergine"\n'
+        'epub_theme = "doxtr_epub_atlas"\n'
         f'doxtr_color_scheme = "{scheme}"\n'
         'doxtr_music_typography = {"section-highlight-body": {"background": "dd:warning:lighten:70"}}\n'
     )
@@ -413,7 +413,7 @@ def test_epub_auto_scopes_out_song_selectors_when_only_progression_present(tmp_p
         'project = "GridEPUB"\n'
         'author = "Test"\n'
         'extensions = ["doxtr_theme_aubergine", "doxtr_music"]\n'
-        'epub_theme = "doxtr_epub_aubergine"\n'
+        'epub_theme = "doxtr_epub_atlas"\n'
         'doxtr_color_scheme = "auto"\n'
     )
     out = _run_sphinx(tmp_path, "epub", conf, rst_text=rst)
@@ -464,12 +464,12 @@ def test_standalone_fallback_when_theme_core_unavailable(tmp_path: Path, monkeyp
     real_import = __import__
 
     def _blocked(name, *args, **kwargs):
-        if name.startswith(("doxtr_theme_core", "doxtr_pdf_theme_core")):
+        if name.startswith(("doxtr_theme_core", "doxtr_pdf_layout_core")):
             raise ImportError("simulated standalone environment")
         return real_import(name, *args, **kwargs)
 
     for mod in list(sys.modules):
-        if mod.startswith(("doxtr_theme_core", "doxtr_pdf_theme_core")):
+        if mod.startswith(("doxtr_theme_core", "doxtr_pdf_layout_core")):
             monkeypatch.setitem(sys.modules, mod, None)
     monkeypatch.setattr("builtins.__import__", _blocked)
 
@@ -531,8 +531,8 @@ def _make_dual_cfg(**extra):
         "surface": "#1A1721",
     }
     defaults = dict(
-        html_theme="doxtr_aubergine",
-        epub_theme="doxtr_epub_aubergine",
+        html_theme="doxtr_atlas",
+        epub_theme="doxtr_epub_atlas",
         doxtr_color_scheme="auto",
         doxtr_dark_mode=False,
         doxtr_dark_mode_strategy="auto",

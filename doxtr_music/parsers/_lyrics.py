@@ -19,7 +19,7 @@ LaTeX and EPUB). Locked consumption rules:
 (reading-order) de-bracketed lyric text of its line. This module performs no
 bidi/RTL processing — visual mirroring is a render-time concern (CHUNK-3-4).
 
-No Sphinx/Docutils/``doxtr_pdf_theme_core`` import (pure, CLI-reusable).
+No Sphinx/Docutils/``doxtr_pdf_layout_core`` import (pure, CLI-reusable).
 """
 
 from __future__ import annotations

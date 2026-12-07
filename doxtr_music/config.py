@@ -12,10 +12,10 @@ Design contracts honored here (see ``plan/chunks/CHUNK-0-3-config-surface.md``):
   ``conf_override`` reference a documented key safely.
 * ``on_config_inited`` runs at Sphinx's **default priority (~500)** and performs
   only validation and the ``chord_system`` fallback. It must **not** read
-  theme-provided defaults: ``doxtr-pdf-theme-core`` resolves its own config on
+  theme-provided defaults: ``doxtr-pdf-layout-core`` resolves its own config on
   ``config-inited`` at priority 900, so theme-tier consumption is reserved for
   CHUNK-7-1 (priority > 900).
-* ``doxtr-pdf-theme-core`` is a **soft** dependency: this module never imports
+* ``doxtr-pdf-layout-core`` is a **soft** dependency: this module never imports
   it. The theme tier is read via a Sphinx config *attribute*
   (``doxtr_music_theme_defaults_resolved``) and degrades to ``{}`` when absent.
 """
@@ -76,7 +76,7 @@ CONFIG_MANIFEST = {
     # wins over the packaged backends. Its addition takes the manifest from the
     # original 8-row 0-3 snapshot to 9 (recorded amendment, not silent creep).
     "doxtr_music_latex_backend_path": (None, "env"),
-    # Auto-load doxtr-pdf-theme-core when it is importable (so a user need not
+    # Auto-load doxtr-pdf-layout-core when it is importable (so a user need not
     # list it before doxtr_music in ``extensions``). Default True; set False to
     # opt out of the automatic load (the extension can still be listed manually,
     # and a build that must NOT pull in the theme's engine requirements — e.g. a

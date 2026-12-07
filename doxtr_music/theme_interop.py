@@ -1,6 +1,6 @@
-"""Soft ``doxtr-pdf-theme-core`` interop (CHUNK-7-1).
+"""Soft ``doxtr-pdf-layout-core`` interop (CHUNK-7-1).
 
-When ``doxtr-pdf-theme-core`` (or ``doxtr-theme-core``) is the active Sphinx
+When ``doxtr-pdf-layout-core`` (or ``doxtr-theme-core``) is the active Sphinx
 theme, doxtr-music picks up its font/palette so songs visually match the
 surrounding themed document. This fills the **``theme`` tier** of
 :func:`doxtr_music.config.three_tier_merge`, contributes a LaTeX preamble block
@@ -15,7 +15,7 @@ Soft-dependency discipline (LOCKED — CHUNK-0-3 / CHUNK-7-1)
   accessor CHUNK-0-3 locked. This correctly reflects "theme-core is the active
   theme for this build and has resolved its palette", unlike ``find_spec`` (which
   only detects *installed*). No top-level or direct import of
-  ``doxtr_pdf_theme_core`` anywhere.
+  ``doxtr_pdf_layout_core`` anywhere.
 * **Off-switch:** when ``config.doxtr_music_theme_interop`` is falsy the handler
   early-returns, identical to the theme being absent.
 * **Absent / interop off / empty →** the ``theme`` tier stays ``{}``, the
@@ -244,7 +244,7 @@ def map_theme_to_typography(theme_defaults: dict, *, is_dark: bool = False) -> d
     """Map theme-core's semantic palette to a typography tier dict (conservative).
 
     Emits only unambiguously-intended keys so core defaults show through (never
-    a broadcast). Supports both the doxtr-pdf-theme-core semantic keys
+    a broadcast). Supports both the doxtr-pdf-layout-core semantic keys
     (``primary``/``secondary``/``info``/``page``/…) and the generic
     ``accent``/``text``/``heading``/``panel`` names. Mapping:
 
@@ -378,7 +378,7 @@ def on_config_inited_theme_interop(app, config):
         mapped_dark, _ = _build_mode_mapping(config, theme_defaults, mode="dark")
     except Exception as exc:  # noqa: BLE001 - defensive: any shape surprise
         _warn_once(
-            "could not read doxtr-pdf-theme-core palette (%s); song styling "
+            "could not read doxtr-pdf-layout-core palette (%s); song styling "
             "falls back to defaults" % exc
         )
         setattr(config, RESOLVED_THEME_ATTR, {})

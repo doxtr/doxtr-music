@@ -1,7 +1,7 @@
-"""``dd:`` color-expression resolution via doxtr-pdf-theme-core.
+"""``dd:`` color-expression resolution via doxtr-pdf-layout-core.
 
 ``dd:`` expressions derive a color from the active theme's semantic palette.
-They require doxtr-pdf-theme-core; a ``dd:`` value used without the theme raises
+They require doxtr-pdf-layout-core; a ``dd:`` value used without the theme raises
 an actionable error (no silent fallback).
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ import pytest
 from doxtr_music import dd_resolve
 
 import importlib.util
-HAS_THEME = importlib.util.find_spec("doxtr_pdf_theme_core") is not None
+HAS_THEME = importlib.util.find_spec("doxtr_pdf_layout_core") is not None
 
 
 def _cfg(**attrs):
@@ -37,7 +37,7 @@ def test_no_dd_is_identity_fast_path():
     assert dd_resolve.resolve_dd_in_typography(typo, _cfg()) is typo
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_dd_resolves_against_theme_palette():
     typo = {
         "title": {"color": "dd:primary"},
@@ -58,7 +58,7 @@ def test_dd_resolves_against_theme_palette():
     assert typo["title"]["color"] == "dd:primary"
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_dd_honors_user_palette_overrides():
     typo = {"title": {"color": "dd:primary"}}
     cfg = _cfg(doxtr_theme_defaults={"semantic_palette": {"primary": "#010203"}})
@@ -73,20 +73,20 @@ def test_dd_without_theme_raises_actionable_error(monkeypatch):
     real_import = __builtins__["__import__"] if isinstance(__builtins__, dict) else __import__
 
     def _blocked_import(name, *a, **k):
-        if name.startswith(("doxtr_theme_core", "doxtr_pdf_theme_core")):
+        if name.startswith(("doxtr_theme_core", "doxtr_pdf_layout_core")):
             raise ImportError("blocked for test")
         return real_import(name, *a, **k)
 
     for m in list(sys.modules):
-        if m.startswith(("doxtr_theme_core", "doxtr_pdf_theme_core")):
+        if m.startswith(("doxtr_theme_core", "doxtr_pdf_layout_core")):
             monkeypatch.delitem(sys.modules, m, raising=False)
     monkeypatch.setattr("builtins.__import__", _blocked_import)
 
     with pytest.raises(ExtensionError) as exc:
         dd_resolve.resolve_dd_in_typography({"chord": {"color": "dd:primary"}}, _cfg())
     msg = str(exc.value)
-    assert "doxtr-pdf-theme-core is not installed" in msg
-    assert "pip install doxtr-pdf-theme-core" in msg
+    assert "doxtr-pdf-layout-core is not installed" in msg
+    assert "pip install doxtr-pdf-layout-core" in msg
     assert "#" in msg  # gives a static-color example
 
 
@@ -101,9 +101,9 @@ def test_dd_module_imports_theme_only_lazily():
     for node in tree.body:  # top-level statements only
         if isinstance(node, ast.Import):
             for alias in node.names:
-                assert "doxtr_pdf_theme_core" not in alias.name
+                assert "doxtr_pdf_layout_core" not in alias.name
         elif isinstance(node, ast.ImportFrom):
-            assert node.module is None or "doxtr_pdf_theme_core" not in node.module
+            assert node.module is None or "doxtr_pdf_layout_core" not in node.module
 
 
 # ---------------------------------------------------------------------------
@@ -121,7 +121,7 @@ def _sphinx_config(dark=False):
     src = root / "src"
     src.mkdir()
     (src / "conf.py").write_text(
-        'extensions = ["doxtr_music", "doxtr_pdf_theme_core"]\n', encoding="utf-8"
+        'extensions = ["doxtr_music", "doxtr_pdf_layout_core"]\n', encoding="utf-8"
     )
     (src / "index.rst").write_text("t\n=\n\ntext\n", encoding="utf-8")
     overrides = {"doxtr_dark_mode": True} if dark else {}
@@ -133,7 +133,7 @@ def _sphinx_config(dark=False):
     return app.config
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_theme_body_text_color_light_and_dark():
     assert dd_resolve.theme_body_text_color(_sphinx_config(dark=False)) == "#000000"
     dark = dd_resolve.theme_body_text_color(_sphinx_config(dark=True))
@@ -141,7 +141,7 @@ def test_theme_body_text_color_light_and_dark():
     assert dark and dark.lower() != "#000000"
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_dark_mode_resolves_dd_against_dark_palette():
     light = dd_resolve.resolve_dd_in_typography(
         {"title": {"color": "dd:primary"}}, _sphinx_config(dark=False)
@@ -153,7 +153,7 @@ def test_dark_mode_resolves_dd_against_dark_palette():
     assert light.lower() != dark.lower()
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_dark_mode_inverts_static_hex_color():
     out = dd_resolve.resolve_dd_in_typography(
         {"chord": {"color": "#b00020"}}, _sphinx_config(dark=True)
@@ -162,7 +162,7 @@ def test_dark_mode_inverts_static_hex_color():
     assert out["chord"]["color"].lower() != "#b00020"
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_dark_mode_fills_lyrics_with_body_color_light_does_not():
     light = dd_resolve.fill_lyrics_body_color(
         {"lyrics": {"font": "Lato"}}, _sphinx_config(dark=False)
@@ -176,7 +176,7 @@ def test_dark_mode_fills_lyrics_with_body_color_light_does_not():
     assert dark["lyrics"].get("color") and dark["lyrics"]["color"].lower() != "#000000"
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_dark_mode_does_not_override_explicit_lyric_color():
     dark = dd_resolve.resolve_dd_in_typography(
         {"lyrics": {"color": "#112233"}}, _sphinx_config(dark=True)
@@ -186,13 +186,13 @@ def test_dark_mode_does_not_override_explicit_lyric_color():
     assert dark["lyrics"]["color"].lower() != "#000000"
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 @pytest.mark.integration
 def test_dark_latex_preamble_bakes_dark_global_colors(tmp_path):
     """Regression: the LaTeX global-typography preamble must be DARK-correct.
 
     The preamble injection was previously assembled at config-inited ~700,
-    before doxtr-pdf-theme-core resolves dark mode (@900), so a dark build baked
+    before doxtr-pdf-layout-core resolves dark mode (@900), so a dark build baked
     the LIGHT global colors into ``\\definecolor{dm@titlecolor}`` etc. (unreadable
     dark-navy lyrics on a dark page). The injection now runs after 900, so the
     global colors are the dark-adjusted palette values.
@@ -205,7 +205,7 @@ def test_dark_latex_preamble_bakes_dark_global_colors(tmp_path):
     src.mkdir()
     (src / "conf.py").write_text(
         'project = "s"\nauthor = "s"\n'
-        'extensions = ["doxtr_music", "doxtr_pdf_theme_core"]\n'
+        'extensions = ["doxtr_music", "doxtr_pdf_layout_core"]\n'
         'doxtr_music_typography = {"title": {"color": "dd:primary"}}\n'
         'latex_documents = [("index", "s.tex", "S", "A", "manual")]\n',
         encoding="utf-8",
@@ -235,7 +235,7 @@ def test_dark_latex_preamble_bakes_dark_global_colors(tmp_path):
     assert light != dark
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_dark_mode_no_double_inversion_of_dd_colors():
     """Regression: a dd: color must be transformed exactly ONCE.
 
@@ -288,14 +288,14 @@ def test_ensure_contrast_no_theme_or_nonhex_is_noop(monkeypatch):
     assert dd_resolve.ensure_contrast("#111", "navy", _cfg()) == "#111"
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_ensure_contrast_darkens_light_on_light():
     # Light foreground on a light background -> darkened to meet contrast.
     fixed = dd_resolve.ensure_contrast("#AABBDE", "#F2F5FA", _cfg())
     assert fixed.lower() != "#aabbde"
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 def test_contrast_fix_typography_fixes_color_on_background():
     typo = {
         # light color on light background -> color must change
@@ -309,7 +309,7 @@ def test_contrast_fix_typography_fixes_color_on_background():
     assert out["title"]["color"] == "#AABBDE"  # no background -> unchanged
 
 
-@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-theme-core not installed")
+@pytest.mark.skipif(not HAS_THEME, reason="doxtr-pdf-layout-core not installed")
 @pytest.mark.integration
 def test_dark_highlight_lyrics_readable_on_marker_background(tmp_path):
     """Regression: highlighted lyrics/chords must contrast against the marker bg.
@@ -328,7 +328,7 @@ def test_dark_highlight_lyrics_readable_on_marker_background(tmp_path):
     src.mkdir()
     (src / "conf.py").write_text(
         'project = "s"\nauthor = "s"\n'
-        'extensions = ["doxtr_music", "doxtr_pdf_theme_core"]\n'
+        'extensions = ["doxtr_music", "doxtr_pdf_layout_core"]\n'
         'doxtr_music_typography = {"section-highlight-body": {"background": "dd:warning:lighten:70"}}\n'
         'latex_documents = [("index", "s.tex", "S", "A", "manual")]\n',
         encoding="utf-8",
@@ -354,7 +354,7 @@ def test_dark_highlight_lyrics_readable_on_marker_background(tmp_path):
     bg = bgm.group(1)
     # Every per-word color scoped inside a highlight \colorbox must contrast
     # against that background (WCAG AA >= 4.5), i.e. NOT stay the light body color.
-    from doxtr_pdf_theme_core.utils import get_highest_contrast_color
+    from doxtr_pdf_layout_core.utils import get_highest_contrast_color
 
     # Collect every per-word chord/lyric color hex inside a highlight box.
     word_colors = re.findall(

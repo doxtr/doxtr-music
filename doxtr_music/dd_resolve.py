@@ -4,13 +4,13 @@ doxtr-music typography ``color`` / ``background`` values may be **static**
 (``#rrggbb`` / an xcolor name) or a **``dd:`` expression** that derives a color
 from the active theme's semantic palette (e.g. ``dd:primary``,
 ``dd:secondary:darken:30``, ``dd:primary:contrast:fg:page``). Resolving a ``dd:``
-expression requires ``doxtr-theme-core`` / ``doxtr-pdf-theme-core`` (it owns
+expression requires ``doxtr-theme-core`` / ``doxtr-pdf-layout-core`` (it owns
 the palette + the resolver). When the theme is **not installed** and a ``dd:``
 value is present we raise a clear, actionable error — there is deliberately no
 silent fallback.
 
 This module performs **lazy, function-local** imports of ``doxtr_theme_core``
-and ``doxtr_pdf_theme_core`` (never at module top level). It is intentionally
+and ``doxtr_pdf_layout_core`` (never at module top level). It is intentionally
 separate from :mod:`doxtr_music.theme_interop`, which is contractually
 import-free (it detects the theme via config attributes, never an import).
 """
@@ -46,9 +46,9 @@ DD_PREFIX = "dd:"
 #: A short, correct example set for the error message.
 _DD_ERROR_HINT = (
     "A 'dd:' color expression derives a color from the active "
-    "doxtr-pdf-theme-core semantic palette. It requires the theme to be "
+    "doxtr-pdf-layout-core semantic palette. It requires the theme to be "
     "installed. Either:\n"
-    "  1. install the theme:  pip install doxtr-pdf-theme-core\n"
+    "  1. install the theme:  pip install doxtr-pdf-layout-core\n"
     "  2. or use a static color value instead, e.g. a hex color '#1a3d7a' "
     "(or '#f0a860') or a known xcolor name like 'blue'."
 )
@@ -147,14 +147,14 @@ def _theme_resolver():
     """Return ``(resolve_color, palette)`` from theme-core, or ``None``.
 
     Lazy import (only reached when a ``dd:`` value is present). Returns ``None``
-    when neither ``doxtr_theme_core`` nor ``doxtr_pdf_theme_core`` is installed.
+    when neither ``doxtr_theme_core`` nor ``doxtr_pdf_layout_core`` is installed.
     """
     try:
         from doxtr_theme_core import DOXTR_SEMANTIC_PALETTE, resolve_color
     except Exception:
         try:
-            from doxtr_pdf_theme_core.core_config import DOXTR_SEMANTIC_PALETTE
-            from doxtr_pdf_theme_core.utils import resolve_color
+            from doxtr_pdf_layout_core.core_config import DOXTR_SEMANTIC_PALETTE
+            from doxtr_pdf_layout_core.utils import resolve_color
         except Exception:  # pragma: no cover - theme absent / import error
             return None
     base = dict(DOXTR_SEMANTIC_PALETTE) if isinstance(DOXTR_SEMANTIC_PALETTE, dict) else {}
@@ -169,7 +169,7 @@ def _theme_invert_fn():
         return hex_dark_invert
     except Exception:
         try:
-            from doxtr_pdf_theme_core import hex_dark_invert
+            from doxtr_pdf_layout_core import hex_dark_invert
 
             return hex_dark_invert
         except Exception:  # pragma: no cover - theme absent
@@ -191,7 +191,7 @@ def _dark_context(config):
         from doxtr_theme_core import get_dark_mode_context
     except Exception:
         try:
-            from doxtr_pdf_theme_core import get_dark_mode_context
+            from doxtr_pdf_layout_core import get_dark_mode_context
         except Exception:  # pragma: no cover - theme absent
             return None
     try:
@@ -466,7 +466,7 @@ def _build_color_transformer(config, *, context_label, mode=None):
         if resolver is None:
             raise ExtensionError(
                 "[doxtr-music] A 'dd:' color expression was used in %s but "
-                "doxtr-pdf-theme-core is not installed.\n%s"
+                "doxtr-pdf-layout-core is not installed.\n%s"
                 % (context_label, _DD_ERROR_HINT)
             )
         resolve_color, base_palette = resolver
@@ -701,7 +701,7 @@ def ensure_contrast(foreground, background, config=None, *, wcag_level=None):
     except Exception:
         pass
     try:
-        from doxtr_pdf_theme_core.utils import get_highest_contrast_color
+        from doxtr_pdf_layout_core.utils import get_highest_contrast_color
 
         fixed = get_highest_contrast_color(
             fg, bg, target="foreground", wcag_level=eff_wcag, color_debug=eff_debug

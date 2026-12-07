@@ -1242,12 +1242,12 @@ FEATURE_REGISTRY: dict[str, Feature] = {
         status=FeatureStatus.COMPLETE,
     ),
     # =====================================================================
-    # THEME_INTEROP — soft doxtr-pdf-theme-core palette pickup (CHUNK-7-1)
+    # THEME_INTEROP — soft doxtr-pdf-layout-core palette pickup (CHUNK-7-1)
     # =====================================================================
     "theme_interop": Feature(
         name="Theme interop",
         description=(
-            "When doxtr-pdf-theme-core is the active theme, songs pick up its "
+            "When doxtr-pdf-layout-core is the active theme, songs pick up its "
             "font/palette via the theme tier of the three-tier merge (below "
             "global+per-song), a LaTeX preamble block using the existing \\dm "
             "macros (plus polyglossia/bidi for RTL), and a contrast feed of the "

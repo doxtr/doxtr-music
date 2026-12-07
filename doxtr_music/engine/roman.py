@@ -8,7 +8,7 @@ does NOT call this.
 
 This module consumes :mod:`doxtr_music.engine.theory` (``parse_chord`` /
 ``ChordParts`` / ``parse_key`` / diatonic degree tables) and re-implements
-nothing. It imports nothing from Sphinx / Docutils / ``doxtr_pdf_theme_core``.
+nothing. It imports nothing from Sphinx / Docutils / ``doxtr_pdf_layout_core``.
 
 Analysis rules (LOCKED — quality-driven, deterministic):
 

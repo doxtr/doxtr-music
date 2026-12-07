@@ -117,16 +117,16 @@ def test_valid_chord_systems():
     )
 
 
-# --- soft dependency: no top-level import of doxtr_pdf_theme_core -----------
+# --- soft dependency: no top-level import of doxtr_pdf_layout_core -----------
 def test_config_module_does_not_import_theme_core():
     source = Path(cfg.__file__).read_text(encoding="utf-8")
     tree = ast.parse(source)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                assert "doxtr_pdf_theme_core" not in alias.name
+                assert "doxtr_pdf_layout_core" not in alias.name
         elif isinstance(node, ast.ImportFrom):
-            assert node.module is None or "doxtr_pdf_theme_core" not in node.module
+            assert node.module is None or "doxtr_pdf_layout_core" not in node.module
 
 
 # --- register_config wiring -------------------------------------------------

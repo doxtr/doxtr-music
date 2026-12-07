@@ -11,7 +11,7 @@
 # ``section-<kind>-title/-body`` + ``meta-<key>`` element namespaces are covered.
 #
 # ``doxtr_music_autoload_theme = False`` isolates this case to the config under
-# test: without it, an installed real ``doxtr-pdf-theme-core`` would be
+# test: without it, an installed real ``doxtr-pdf-layout-core`` would be
 # auto-loaded and its theme-tier palette would color the chords/lyrics, masking
 # the config styling this case asserts.
 doxtr_music_autoload_theme = False

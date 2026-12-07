@@ -32,7 +32,7 @@ extensions = [
     "auto_include_tests",
 ]
 
-# The harness tests doxtr_music in ISOLATION. When doxtr-pdf-theme-core happens
+# The harness tests doxtr_music in ISOLATION. When doxtr-pdf-layout-core happens
 # to be installed in the build environment, doxtr_music would auto-load it and
 # its theme-tier palette would color chords/lyrics in every feature build,
 # masking the config/per-song styling each feature asserts. Disable the

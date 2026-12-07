@@ -1,6 +1,6 @@
 """MusicXML importer — ``parse_musicxml(text) -> (tokens, song_meta)``.
 
-A **pure** parser (no Sphinx/Docutils/``doxtr_pdf_theme_core`` import,
+A **pure** parser (no Sphinx/Docutils/``doxtr_pdf_layout_core`` import,
 CLI-reusable) that converts *uncompressed* MusicXML text into the locked
 doxtr-music token vocabulary (:mod:`doxtr_music.tokens`), converging on the same
 ``(tokens, song_meta)`` contract every front-end targets (front-end convergence,

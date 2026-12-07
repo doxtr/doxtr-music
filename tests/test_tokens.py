@@ -152,10 +152,10 @@ def test_reserved_enum_members_exist():
 
 def test_no_forbidden_imports_static_scan():
     # Exit criterion #5 (authoritative): static source-scan over tokens.py
-    # asserting no import of sphinx, docutils, or doxtr_pdf_theme_core.
+    # asserting no import of sphinx, docutils, or doxtr_pdf_layout_core.
     src = pathlib.Path(__file__).resolve().parents[1] / "doxtr_music" / "tokens.py"
     tree = ast.parse(src.read_text(encoding="utf-8"))
-    forbidden = {"sphinx", "docutils", "doxtr_pdf_theme_core"}
+    forbidden = {"sphinx", "docutils", "doxtr_pdf_layout_core"}
     imported_roots = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

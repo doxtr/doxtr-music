@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 — 2026-12-07
+
+### Changes
+
+- **Migrate interop and builders to decoupled layout packages.** Updated `dd_resolve`, `theme_interop`, LaTeX/EPUB builder hooks, and tests from legacy `doxtr-*-theme-*` packages to `doxtr-theme-core` and `doxtr-*-layout-{core,atlas}`.
+
 ## 0.2.1 — 2026-12-02
 
 ### Bug Fixes

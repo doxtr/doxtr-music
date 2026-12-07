@@ -14,7 +14,7 @@ Render pipeline order (LOCKED, forward-contract to CHUNK-3-4)::
 where ``effective = node.transposed or node.chord`` (both English). This module
 NEVER localizes; CHUNK-3-4 localizes the post-transpose ``effective`` string.
 
-This module imports nothing from Sphinx / Docutils / ``doxtr_pdf_theme_core``.
+This module imports nothing from Sphinx / Docutils / ``doxtr_pdf_layout_core``.
 """
 
 from __future__ import annotations

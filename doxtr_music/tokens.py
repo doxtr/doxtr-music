@@ -28,7 +28,7 @@ flows to ``SongNode`` attributes + ``env.song_data``, never into the token
 stream. Engine functions that need the root key take it explicitly, e.g.
 ``transpose(tokens, key=...)``.
 
-This module imports nothing from Sphinx, Docutils, or ``doxtr_pdf_theme_core``.
+This module imports nothing from Sphinx, Docutils, or ``doxtr_pdf_layout_core``.
 """
 
 from __future__ import annotations

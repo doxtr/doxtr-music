@@ -34,7 +34,9 @@ jobs:
             -w /workspaces/docs \
             doxtr/reactor:latest \
             bash -c '
-              pip install --upgrade "doxtr-theme-core>=0.5.0" && pip install -e /workspaces/docs &&
+              pip uninstall -y doxtr-html-theme-core doxtr-pdf-theme-core doxtr-epub-theme-core doxtr-html-theme-aubergine doxtr-pdf-theme-aubergine doxtr-epub-theme-aubergine 2>/dev/null || true
+              pip install --upgrade "doxtr-theme-core>=0.6.1" "doxtr-pdf-layout-core>=0.1.0" "doxtr-html-layout-core>=0.1.0" "doxtr-epub-layout-core>=0.1.0" "doxtr-html-layout-atlas>=0.1.0" "doxtr-pdf-layout-atlas>=0.1.0" "doxtr-epub-layout-atlas>=0.1.0" "doxtr-theme-aubergine>=0.2.0"
+              pip install -e /workspaces/docs &&
               cd test_harness &&
               python test_runner.py --fail-on-pending
             '
@@ -51,7 +53,9 @@ jobs:
             -w /workspaces/docs \
             doxtr/reactor:latest \
             bash -c '
-              pip install --upgrade "doxtr-theme-core>=0.5.0" && pip install -e /workspaces/docs &&
+              pip uninstall -y doxtr-html-theme-core doxtr-pdf-theme-core doxtr-epub-theme-core doxtr-html-theme-aubergine doxtr-pdf-theme-aubergine doxtr-epub-theme-aubergine 2>/dev/null || true
+              pip install --upgrade "doxtr-theme-core>=0.6.1" "doxtr-pdf-layout-core>=0.1.0" "doxtr-html-layout-core>=0.1.0" "doxtr-epub-layout-core>=0.1.0" "doxtr-html-layout-atlas>=0.1.0" "doxtr-pdf-layout-atlas>=0.1.0" "doxtr-epub-layout-atlas>=0.1.0" "doxtr-theme-aubergine>=0.2.0"
+              pip install -e /workspaces/docs &&
               pip install pytest pytest-cov defusedxml &&
               python -m pytest test_harness/ tests/ -v --tb=short -m slow &&
               python -m pytest test_harness/ tests/ -v --tb=short \

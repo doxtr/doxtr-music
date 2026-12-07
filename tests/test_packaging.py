@@ -3,7 +3,7 @@
 Enforces the soft-dependency discipline at the metadata level: the runtime
 ``dependencies`` must stay minimal (``sphinx``/``Jinja2`` only) and must NOT
 contain the optional-feature or interop packages (``defusedxml``, ``pyperclip``,
-``doxtr-pdf-theme-core``). Also checks the console-script entry point, the
+``doxtr-pdf-layout-core``). Also checks the console-script entry point, the
 optional extras, and that the single-source ``__version__`` matches the
 CHANGELOG heading. Dependency-free (parses ``pyproject.toml`` + ``CHANGELOG.md``
 statically) so it runs without a build.
@@ -36,7 +36,7 @@ def test_runtime_dependencies_are_minimal():
 
 def test_soft_dependencies_not_in_install_requires():
     deps = " ".join(_project()["dependencies"]).lower()
-    for soft in ("defusedxml", "pyperclip", "doxtr-pdf-theme-core", "doxtr_pdf_theme_core"):
+    for soft in ("defusedxml", "pyperclip", "doxtr-pdf-layout-core", "doxtr_pdf_layout_core"):
         assert soft not in deps, f"{soft} must stay a soft/optional dependency"
 
 
@@ -55,7 +55,7 @@ def test_console_script_entry_point():
 
 def test_version_is_single_source_and_release_literal():
     # A release literal (no ``.dev``/``-dev`` suffix), single source of truth.
-    assert doxtr_music.__version__ == "0.2.1"
+    assert doxtr_music.__version__ == "0.2.2"
     assert "dev" not in doxtr_music.__version__
 
 

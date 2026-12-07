@@ -1,7 +1,7 @@
 # doxtr-music
 
 Sheet music (chords + lyrics) for Sphinx docs: **HTML**, **LaTeX/PDF**, **ePub**.
-Layout and build pipeline mirror doxtr-pdf-theme-core.
+Layout and build pipeline mirror doxtr-pdf-layout-core.
 
 ## Status
 
@@ -69,7 +69,7 @@ Add `doxtr_music` to `extensions` in `source/conf.py`.
 > content="<version>"/>` to the head of every HTML page (the harness smoke
 > test asserts on it to detect a missing/broken extension).
 
-> Optional theme interop: when `doxtr-pdf-theme-core` is the active theme, its
+> Optional theme interop: when `doxtr-pdf-layout-core` is the active theme, its
 > fonts/palette are picked up automatically (config-attribute detection, never
 > an import) — it is *not* a dependency of doxtr-music.
 
@@ -156,8 +156,8 @@ preprocess → transpose → roman), and node building; you only supply the pars
 | `doxtr_music_latex_backend_path` | `None` | `env` | User override dir for LaTeX backend `*.tex_t` templates |
 | `doxtr_music_typography` | `{}` | `env` | Granular per-element **font / size / color / background** (see *Styling & typography*) |
 | `doxtr_music_singer_colors` | `{}` | `env` | Global singer-ID → color map (per-song override wins) |
-| `doxtr_music_theme_interop` | `True` | `env` | Pull fonts/palette from `doxtr-pdf-theme-core` when it is the active theme |
-| `doxtr_music_autoload_theme` | `True` | `env` | Auto-load `doxtr-pdf-theme-core` as an extension when it is installed (no need to list it before `doxtr_music`); set `False` to opt out |
+| `doxtr_music_theme_interop` | `True` | `env` | Pull fonts/palette from `doxtr-pdf-layout-core` when it is the active theme |
+| `doxtr_music_autoload_theme` | `True` | `env` | Auto-load `doxtr-pdf-layout-core` as an extension when it is installed (no need to list it before `doxtr_music`); set `False` to opt out |
 | `doxtr_music_chord_preprocess` | `None` | `env` | Hook `(chord, song_meta) -> str` |
 | `doxtr_music_node_parsed` | `None` | `env` | Hook `(SongNode) -> None` |
 | `doxtr_music_html_visit` | `None` | `html` | Custom HTML injection hook |
@@ -229,7 +229,7 @@ Per-song directive options override the global config for one song, e.g.
 #### `dd:` color expressions
 
 Any `color`/`background` value may be a **`dd:` expression** that
-`doxtr-pdf-theme-core` resolves against its **semantic palette**, so song colors
+`doxtr-pdf-layout-core` resolves against its **semantic palette**, so song colors
 track the active theme (swap the theme → songs re-color automatically):
 
 ```python
@@ -243,13 +243,13 @@ doxtr_music_typography = {
 Common forms: `dd:primary` (a palette color), `dd:page` (page background),
 `dd:primary:lighten:80` / `dd:primary:darken:30` (tints),
 `dd:secondary:contrast:fg:page` (auto WCAG-contrast against the page). `dd:`
-expressions **require the theme** — using one without `doxtr-pdf-theme-core`
+expressions **require the theme** — using one without `doxtr-pdf-layout-core`
 installed fails with an actionable error asking you to install the theme or use
 a static color (e.g. `#1a3d7a`). Static colors work with or without the theme.
 
 #### Automatic palette pickup
 
-When `doxtr-pdf-theme-core` is the active theme its **semantic palette** is
+When `doxtr-pdf-layout-core` is the active theme its **semantic palette** is
 picked up conservatively (theme tier, below your config + per-song overrides):
 the body font/text color style the lyrics, the accent color styles chords, a
 distinct heading color styles the title, and a panel/surface color tints the
@@ -281,7 +281,7 @@ doxtr-music-convert input.txt -o out.cho
 
 ## Test Harness
 
-`test_harness/` is the end-to-end feature pipeline (mirrors doxtr-pdf-theme-core,
+`test_harness/` is the end-to-end feature pipeline (mirrors doxtr-pdf-layout-core,
 HTML-first): every feature is registered in `test_harness/features.py`, built
 per-feature by `test_harness/test_runner.py`, and validated against expected
 markers + assertions (`test_harness/assertions.py`).

@@ -1505,7 +1505,7 @@ def on_config_inited_typography(app, config):
 
 
 #: Priority for the LATE (>900) global-typography re-resolution, so it runs
-#: after doxtr-pdf-theme-core resolves dark mode (its config-inited @900) and
+#: after doxtr-pdf-layout-core resolves dark mode (its config-inited @900) and
 #: BEFORE the LaTeX preamble injection (920), so the LaTeX global preamble bakes
 #: dark-correct ``dd:``/inverted colors and the HTML/EPUB global ``<style>`` is
 #: dark-correct too.

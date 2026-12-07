@@ -27,7 +27,7 @@ before 7-1 interop @>900). Injection is sentinel-guarded (``% doxtr-music
 preamble v1``) so autobuild reruns don't double-inject. CHUNK-4-1/4-2/7-1
 register contributors here; none mutate ``latex_elements`` directly.
 
-Soft dependency: this module never imports ``doxtr_pdf_theme_core`` (interop is
+Soft dependency: this module never imports ``doxtr_pdf_layout_core`` (interop is
 deferred to CHUNK-7-1). Escaping uses the own :mod:`doxtr_music.latex_escape`.
 """
 
@@ -60,7 +60,7 @@ __all__ = [
 PREAMBLE_SENTINEL = "% doxtr-music preamble v1"
 
 #: ``config-inited`` priority for the preamble injection handler. It runs
-#: AFTER doxtr-pdf-theme-core resolves dark mode (its ``config-inited`` @900)
+#: AFTER doxtr-pdf-layout-core resolves dark mode (its ``config-inited`` @900)
 #: and AFTER doxtr-music's late global-typography re-resolution
 #: (:data:`doxtr_music.typography.TYPOGRAPHY_LATE_INIT_PRIORITY`, 910), so the
 #: global typography contributor bakes DARK-correct colors into the preamble;

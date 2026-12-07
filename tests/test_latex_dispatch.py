@@ -61,15 +61,15 @@ def test_esc_latex_empty_and_none():
 
 
 def test_esc_latex_no_core_import():
-    """The escaper must not import doxtr_pdf_theme_core (soft dependency)."""
+    """The escaper must not import doxtr_pdf_layout_core (soft dependency)."""
     src = Path(latex_escape.__file__).read_text(encoding="utf-8")
-    assert "doxtr_pdf_theme_core" not in src
+    assert "doxtr_pdf_layout_core" not in src
 
 
 def test_latex_builder_no_core_import():
     src = Path(dm_latex.__file__).read_text(encoding="utf-8")
-    assert "import doxtr_pdf_theme_core" not in src
-    assert "from doxtr_pdf_theme_core" not in src
+    assert "import doxtr_pdf_layout_core" not in src
+    assert "from doxtr_pdf_layout_core" not in src
 
 
 # ---------------------------------------------------------------------------
@@ -242,7 +242,7 @@ def _build_latex(root: Path, package="songbook") -> Path:
         'project = "s"\nauthor = "s"\n'
         'extensions = ["doxtr_music"]\n'
         # Compile our backend standalone under pdflatex: do NOT auto-load
-        # doxtr-pdf-theme-core (it targets lualatex via fontspec/polyglossia).
+        # doxtr-pdf-layout-core (it targets lualatex via fontspec/polyglossia).
         'doxtr_music_autoload_theme = False\n'
         'doxtr_music_latex_package = "%s"\n'
         'latex_documents = [("index", "s.tex", "S Doc", "A", "manual")]\n'

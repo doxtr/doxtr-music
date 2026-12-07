@@ -13,7 +13,7 @@ or degree tables. Centralizing avoids drift on the hard cases (``6/9`` vs
 ``/bass``, ``m7b5``, ``sus4``, double-accidentals, ``E#`` / ``Cb``).
 
 Chords are stored English-only (CHUNK-1-1); nothing here localizes. This module
-imports nothing from Sphinx / Docutils / ``doxtr_pdf_theme_core``.
+imports nothing from Sphinx / Docutils / ``doxtr_pdf_layout_core``.
 """
 
 from __future__ import annotations

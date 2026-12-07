@@ -2,7 +2,7 @@
 
 This subpackage is the **single authority** for chord parsing, pitch-class
 math, key parsing, and diatonic scale-degree tables. It imports nothing from
-Sphinx, Docutils, or ``doxtr_pdf_theme_core`` and is safe to import from the
+Sphinx, Docutils, or ``doxtr_pdf_layout_core`` and is safe to import from the
 standalone CLI (CHUNK-6-3).
 
 Modules:

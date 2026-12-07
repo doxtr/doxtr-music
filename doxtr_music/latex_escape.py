@@ -1,6 +1,6 @@
 """LaTeX string escaping for doxtr-music (own copy — no core import).
 
-doxtr-music treats ``doxtr-pdf-theme-core`` as a *soft* dependency and must
+doxtr-music treats ``doxtr-pdf-layout-core`` as a *soft* dependency and must
 never import it at module scope. This module is an independent implementation
 of the same escaping algorithm the core theme ships, so the LaTeX visitors can
 neutralize untrusted chord/lyric/metadata content without a hard dependency.

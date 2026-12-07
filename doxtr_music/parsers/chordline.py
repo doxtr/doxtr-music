@@ -25,7 +25,7 @@ Documented parse-time limitations (see the line-classification / robustness
 notes below): tab handling, ragged columns, wide/combining codepoints, and
 strong-RTL lyrics are best-effort with a ``_warnings`` note — never a crash.
 
-No Sphinx/Docutils/``doxtr_pdf_theme_core`` import (pure, CLI-reusable).
+No Sphinx/Docutils/``doxtr_pdf_layout_core`` import (pure, CLI-reusable).
 """
 
 from __future__ import annotations

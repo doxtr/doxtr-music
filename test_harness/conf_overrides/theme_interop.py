@@ -1,6 +1,6 @@
 # Config override for the ``theme_interop`` harness feature (CHUNK-7-1).
 #
-# Simulates ``doxtr-pdf-theme-core`` being the ACTIVE theme WITHOUT installing
+# Simulates ``doxtr-pdf-layout-core`` being the ACTIVE theme WITHOUT installing
 # it: a ``setup(app)`` registers the ``doxtr_theme_defaults`` config value (the
 # attribute theme-core populates) with a stub palette. doxtr-music's soft
 # interop reads this via a config-attribute (never an import) and picks up the
@@ -12,7 +12,7 @@
 # styling (the conservative mapping).
 #
 # ``doxtr_music_autoload_theme = False`` keeps the harness isolated to the STUB:
-# without it, an installed real ``doxtr-pdf-theme-core`` would be auto-loaded and
+# without it, an installed real ``doxtr-pdf-layout-core`` would be auto-loaded and
 # its own ``config-inited`` (priority 900) would overwrite the stub
 # ``doxtr_theme_defaults`` with the real palette, breaking this simulation.
 doxtr_music_autoload_theme = False

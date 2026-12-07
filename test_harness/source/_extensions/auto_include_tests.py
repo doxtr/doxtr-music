@@ -3,7 +3,7 @@ doxtr-music — Auto-Include Test Cases (Sphinx extension)
 
 Reads ``features.py`` and auto-generates the harness toctree so new features
 are included without manual ``index.rst`` edits. Mirrors the
-doxtr-pdf-theme-core auto-include logic in shape (grouped by status; only
+doxtr-pdf-layout-core auto-include logic in shape (grouped by status; only
 features with an RST fixture are linked).
 
 Usage: add ``"auto_include_tests"`` to ``extensions`` in ``conf.py``. On

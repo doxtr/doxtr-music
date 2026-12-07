@@ -1,11 +1,11 @@
 """Unit tests for :mod:`doxtr_music.theme_interop` (CHUNK-7-1).
 
-Covers the soft ``doxtr-pdf-theme-core`` interop contract without a Sphinx
+Covers the soft ``doxtr-pdf-layout-core`` interop contract without a Sphinx
 build where possible (a light ``config`` stand-in), plus the config-attribute
 gate, the conservative theme->typography mapping, the >900 handler behaviour
 (active / inactive / off-switch), the LaTeX preamble patch (theme values, bidi,
 before-4-1-global, idempotent), the contrast effective-background feed, and the
-warn-once defensive fallback. No top-level ``doxtr_pdf_theme_core`` import is
+warn-once defensive fallback. No top-level ``doxtr_pdf_layout_core`` import is
 performed anywhere in the module (asserted by AST inspection).
 """
 import ast
@@ -249,7 +249,7 @@ def test_malformed_palette_warns_once_and_falls_back(caplog):
     assert getattr(config, ti.RESOLVED_THEME_ATTR) == {}
     assert getattr(config, ti.RESOLVED_BACKGROUND_ATTR) is None
     # Warn-once (per process): the warning text appears at most once.
-    assert caplog.text.count("doxtr-pdf-theme-core palette") <= 1
+    assert caplog.text.count("doxtr-pdf-layout-core palette") <= 1
 
 
 def test_non_dict_theme_defaults_treated_as_absent():
@@ -277,9 +277,9 @@ def test_module_does_not_import_theme_core_at_top_level():
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                assert "doxtr_pdf_theme_core" not in alias.name
+                assert "doxtr_pdf_layout_core" not in alias.name
         elif isinstance(node, ast.ImportFrom):
-            assert node.module is None or "doxtr_pdf_theme_core" not in node.module
+            assert node.module is None or "doxtr_pdf_layout_core" not in node.module
 
 
 def test_gate_is_config_attribute_not_find_spec():

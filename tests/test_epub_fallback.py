@@ -13,7 +13,7 @@ Covers the exit criteria:
 * Rendering wired via ``_VISITORS["epub"]`` (dict assignment); no ``nodes.py``
   edit, no ``add_node(override=True)``, no HTML branch.
 * a11y wrapper hook present; ``svg`` reserved with a text-alternative note.
-* No import of ``doxtr_pdf_theme_core``; reads no ``doxtr_music_*`` config.
+* No import of ``doxtr_pdf_layout_core``; reads no ``doxtr_music_*`` config.
 """
 
 from __future__ import annotations
@@ -157,8 +157,8 @@ def test_epub_module_does_not_touch_other_buckets():
 
 def test_no_core_import():
     src = Path(dm_epub.__file__).read_text(encoding="utf-8")
-    assert "import doxtr_pdf_theme_core" not in src
-    assert "from doxtr_pdf_theme_core" not in src
+    assert "import doxtr_pdf_layout_core" not in src
+    assert "from doxtr_pdf_layout_core" not in src
 
 
 def test_reads_no_config():

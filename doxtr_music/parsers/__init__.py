@@ -14,7 +14,7 @@ importers (CHUNK-6-1/6-2) reuse the **same** authority instead of forking a
 second implementation. Song-include (CHUNK-3-5) calls :func:`parse_chordpro`
 directly.
 
-This package imports nothing from Sphinx, Docutils, or ``doxtr_pdf_theme_core``
+This package imports nothing from Sphinx, Docutils, or ``doxtr_pdf_layout_core``
 so the pure parsing layer (and the CLI in CHUNK-6-3) stay importable standalone.
 """
 

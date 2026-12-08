@@ -578,3 +578,35 @@ def test_latex_typography_contributor_emits_font_faces():
     assert "\\newfontfamily\\dmfontfaceLato{Lato}" in out
     assert "\\renewcommand{\\dmlyricfont}{\\dmfontfaceLato}" in out
     assert "\\renewcommand{\\dmchordfont}{\\dmfontfaceAnton}" in out
+
+
+def test_is_dual_mode_html_and_epub_accepts_registered_short_layout_names():
+    from types import SimpleNamespace
+    from doxtr_music.typography import (
+        is_dual_mode_epub_config,
+        is_dual_mode_html_config,
+    )
+
+    palette = {"primary": "#B83D00", "dark": {"primary": "#FF8300"}}
+    for theme_name in ("doxtr_grid", "grid", "doxtr_atlas", "atlas", "doxtr_core", "core"):
+        cfg = SimpleNamespace(
+            html_theme=theme_name,
+            epub_theme=theme_name,
+            doxtr_color_scheme="auto",
+            doxtr_dark_mode=False,
+            doxtr_resolved_semantic_palette=palette,
+            doxtr_dark_semantic_palette=palette["dark"],
+        )
+        assert is_dual_mode_html_config(cfg) is True
+        assert is_dual_mode_epub_config(cfg) is True
+
+    non_doxtr = SimpleNamespace(
+        html_theme="alabaster",
+        epub_theme="epub",
+        doxtr_color_scheme="auto",
+        doxtr_dark_mode=False,
+        doxtr_resolved_semantic_palette=palette,
+        doxtr_dark_semantic_palette=palette["dark"],
+    )
+    assert is_dual_mode_html_config(non_doxtr) is False
+    assert is_dual_mode_epub_config(non_doxtr) is False

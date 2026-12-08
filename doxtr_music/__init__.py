@@ -11,7 +11,7 @@ the pure parser layer and the ``doxtr-music-convert`` CLI remain importable
 without pulling in Sphinx.
 """
 
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 
 __all__ = [
     "setup",

@@ -286,6 +286,11 @@ def validate_typography(raw, warn=None) -> dict:
 # ---------------------------------------------------------------------------
 
 _FALSY_BOOL_STRS = frozenset({"false", "0", "none", "no", ""})
+_DOXTR_LAYOUT_SHORT_NAMES = frozenset({"core", "atlas", "grid"})
+
+
+def _is_doxtr_layout_theme_name(theme_name: str) -> bool:
+    return theme_name.startswith("doxtr") or theme_name in _DOXTR_LAYOUT_SHORT_NAMES
 
 
 def is_dual_mode_html_config(config) -> bool:
@@ -293,7 +298,7 @@ def is_dual_mode_html_config(config) -> bool:
     if config is None:
         return False
     html_theme = str(getattr(config, "html_theme", "") or "").strip().lower()
-    if not html_theme.startswith("doxtr"):
+    if not _is_doxtr_layout_theme_name(html_theme):
         return False
     return bool(
         getattr(config, "doxtr_resolved_semantic_palette", None)
@@ -306,7 +311,7 @@ def is_dual_mode_epub_config(config) -> bool:
     if config is None:
         return False
     epub_theme = str(getattr(config, "epub_theme", "") or "").strip().lower()
-    if not epub_theme.startswith("doxtr"):
+    if not _is_doxtr_layout_theme_name(epub_theme):
         return False
     scheme = str(getattr(config, "doxtr_color_scheme", "auto") or "auto").strip().lower()
     if scheme in ("light", "dark"):

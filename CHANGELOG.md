@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3 — 2026-12-08
+
+### Changes
+
+- **Support registered short layout aliases in typography detection.** Recognize registered `core`, `atlas`, and `grid` short layout names alongside full package names during dual-mode HTML and EPUB detection.
+
 ## 0.2.2 — 2026-12-07
 
 ### Changes
